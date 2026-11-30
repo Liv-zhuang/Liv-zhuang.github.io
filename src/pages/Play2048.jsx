@@ -49,10 +49,10 @@ function tileColor(value) {
   return { bg: TILE_COLORS[index], ink: index <= 4 ? '#241c14' : '#fdf8f0' }
 }
 
-// 格子大小不一：数值越大，方块越大
+// 格子大小不一：数值越大，方块越大（小数字也尽量占满格子）
 function tileRatio(value) {
   const step = Math.log2(value)
-  return Math.min(0.6 + (step - 1) * 0.042, 0.99)
+  return Math.min(0.86 + (step - 1) * 0.02, 1)
 }
 
 function tileAngle(value, r, c) {
@@ -62,10 +62,10 @@ function tileAngle(value, r, c) {
 
 function tileFont(value) {
   const len = String(value).length
-  if (len >= 5) return ['10px', '12px']
-  if (len === 4) return ['11px', '14px']
-  if (len === 3) return ['13px', '16px']
-  return ['16px', '20px']
+  if (len >= 5) return ['12px', '15px']
+  if (len === 4) return ['14px', '18px']
+  if (len === 3) return ['17px', '22px']
+  return ['21px', '27px']
 }
 
 function readLocal(key, fallback = '') {
@@ -403,7 +403,7 @@ export default function Play2048() {
                             color={color.ink}
                             borderRadius="8px"
                             fontFamily="mono"
-                            fontWeight={800}
+                            fontWeight={900}
                             fontSize={tileFont(value)}
                             lineHeight="1"
                             userSelect="none"

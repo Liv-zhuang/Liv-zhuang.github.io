@@ -42,7 +42,7 @@ const resources = {
         embodied: {
           label: '具身智能',
           items: [
-            '具身基模（VLA / WM / WAM）预训练 & 后训练',
+            '具身基模（VLA / WM / WAM）+ 具身大脑（LLM agentic）预训练 & 后训练',
             '运控 + 强化学习',
             '仿真算法（Sim-to-Real）',
           ],
@@ -279,7 +279,7 @@ const resources = {
         embodied: {
           label: 'Embodied AI',
           items: [
-            'Foundation models (VLA / WM / WAM) — pre-training & post-training',
+            'Foundation models (VLA / WM / WAM) + embodied brain (LLM agentic) — pre-training & post-training',
             'Motion control + Reinforcement Learning',
             'Simulation algorithms (Sim-to-Real)',
           ],

@@ -43,8 +43,7 @@
 │   ├── wechat-qrcode.png          # 微信二维码（导航栏 & 头像下的弹窗用）
 │   ├── robots.txt / sitemap.xml   # SEO
 │   ├── googleff592dbb612746c2.html# Google Search Console 验证文件（勿删）
-│   ├── logos/{reolink.png, sf.ico, sgu.png}
-│   └── cv/README.txt              # 简历目录；用户需上传 resume.pdf（按钮已指向 /cv/resume.pdf）
+│   └── logos/{reolink.png, sf.ico, sgu.png}
 └── src/
     ├── main.jsx                   # 入口：字体、index.css、i18n、analytics
     ├── App.jsx                    # Navbar / Hero / Skills / Track / Contact / Footer
@@ -202,7 +201,8 @@ git worktree remove $wt --force
 
 ## 9. 待办 / 可选增强
 
-- [ ] 用户上传简历：`public/cv/resume.pdf`（当前 CV 按钮 404）
+- [ ] 用户上传简历：`public/cv/resume.pdf` **已于 2026-11-30 按用户要求删除**（只删文件，导航栏与 Hero 的 CV 按钮**保留**）。
+      因此当前线上 `/cv/resume.pdf` 会 **404**。恢复方式：把新简历放回 `public/cv/resume.pdf` 即可，**不需要改任何代码**。
 - [ ] 恢复成功案例：删掉 `i18n.js` 中 Case A/B 的 `hidden: true`
 - [ ] 「行业观察 / 人才市场手记」版块（提案中：新增一个 section，内容走 i18n，用户贴短文 → 兼具 SEO 与引流）
 - [ ] 统计面板增强：按日趋势曲线、城市级定位（需 Cloudflare IP 地理库）
@@ -292,5 +292,6 @@ $node = "C:\Users\Lenovo\.dsh\dsh-runtimes\dsh-primary-runtime\dependencies\node
 **工程侧现状**：
 - 字体只 import `noto-sans-sc` 的 **400 / 700**（500 已移除）；产物从 602 文件 / 16.95MB 降到 412 文件 / 11.63MB
 - `vite.config.js` 用 `manualChunks` 拆成 6 个包（react / ui / icons / i18n / vendor / app），不再是单个 600KB 大包
-- **`public/cv/resume.pdf` 已入库**（原先只在 `gh-pages` 上手工放，会被 `force_orphan` 冲掉）——以后换简历改这个文件即可，不要再往 `gh-pages` 传
+- **简历文件已删除**：2026-11-30 按用户要求删掉 `public/cv/`，但导航栏 / Hero 的 CV 按钮**保留**。
+      所以 `force_orphan` 部署后 `gh-pages` 上也没有 `cv/resume.pdf`，点按钮会 **404**，直到重新上传该文件（恢复无需改代码）。
 - `src/index.css` 新增 `--prompt-color` 变量（theme.js 里有 `prompt` token，但 CSS 变量此前缺失）

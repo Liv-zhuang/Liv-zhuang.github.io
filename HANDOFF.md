@@ -162,6 +162,7 @@ git worktree remove $wt --force
 |---|---|
 | Worker 地址 | `https://liv-stats.zhuang9729.workers.dev` |
 | 采集接口 | `POST /hit`（JSON：`{referrer, page}`，CORS 全开） |
+| 公开读数接口 | `GET /api/visits` → `{ok, pv, uv, cached}`（**只返回两个整数**，不含 IP/UA/来源；结果缓存 60 秒）。页脚就用它显示真实 PV/UV |
 | 查询接口 | `GET /api/stats?token=<ADMIN_TOKEN>` |
 | KV namespace | 见 Cloudflare 控制台（**id 不写进仓库**，title: `liv-stats`） |
 | 面板口令 | Worker secret `ADMIN_TOKEN`（**值不入库**；需要时从 Cloudflare Workers 设置里取，或本地私下记录） |
@@ -184,6 +185,8 @@ git worktree remove $wt --force
 - ⚠️ **Cloudflare API Token 属敏感凭据，不要写进仓库/文档**，需要时向用户索取（前缀 `cfut_` 格式有效，`cfat_` 旧串已失效）。
 - ⚠️ **轮换待办**：`analytics/stats-panel.html` 曾在公开仓库里预填过面板口令、`HANDOFF.md` 也曾写入口令与 Account ID / KV id。这些值已存在于 git 历史中，**删除文件内容并不能撤回已公开的值** → 请在 Cloudflare 把 `ADMIN_TOKEN` 换成新值（Workers → Settings → Variables），旧值即作废。
 - 页脚另有一个**不蒜子**（第三方）计数器，和上面的自建统计是两套，别混。
+- **页脚现在的取值顺序**：先请求自建 `/api/visits`（超时 6 秒）→ 成功就显示自己的真实 PV/UV 且**不加载不蒜子**；失败/超时/404 才退回不蒜子兜底。实现在 `src/components/Footer.jsx`。
+- 自建口径：PV = KV 里 `log:*` 的条数（**近 90 天**，受日志 TTL 限制）；UV = 全部日志里去重后的 IP 哈希数。
 
 ---
 

@@ -76,6 +76,7 @@ export default function ApplyPanel({ job, onCollapse }) {
   const [file, setFile] = useState(null)
   const [resumeError, setResumeError] = useState(null)
   const [status, setStatus] = useState('idle') // idle | sending | success | failed
+  const [copied, setCopied] = useState(false)
 
   const panelRef = useRef(null)
   const nameRef = useRef(null)
@@ -84,6 +85,7 @@ export default function ApplyPanel({ job, onCollapse }) {
   const pendingRef = useRef(false)
   const timerRef = useRef(null)
   const graceRef = useRef(null)
+  const copyTimerRef = useRef(null)
 
   const open = Boolean(job)
 
@@ -112,6 +114,7 @@ export default function ApplyPanel({ job, onCollapse }) {
     return () => {
       clearTimeout(timerRef.current)
       clearTimeout(graceRef.current)
+      clearTimeout(copyTimerRef.current)
     }
   }, [])
 
@@ -187,6 +190,25 @@ export default function ApplyPanel({ job, onCollapse }) {
     clearTimeout(timerRef.current)
     clearTimeout(graceRef.current)
     timerRef.current = setTimeout(settleFailed, SUBMIT_TIMEOUT_MS)
+  }
+
+  const copyWechat = async () => {
+    const value = t('contact.wechat')
+    try {
+      await navigator.clipboard.writeText(value)
+    } catch {
+      const ta = document.createElement('textarea')
+      ta.value = value
+      ta.style.position = 'fixed'
+      ta.style.opacity = '0'
+      document.body.appendChild(ta)
+      ta.select()
+      document.execCommand('copy')
+      document.body.removeChild(ta)
+    }
+    setCopied(true)
+    clearTimeout(copyTimerRef.current)
+    copyTimerRef.current = setTimeout(() => setCopied(false), 1600)
   }
 
   const handleSinkLoad = () => {
@@ -487,10 +509,37 @@ export default function ApplyPanel({ job, onCollapse }) {
             fontFamily="mono"
             fontSize="2xs"
             color={status === 'success' ? 'var(--accent-color)' : 'var(--prompt-color)'}
-            lineHeight="1.7"
+            lineHeight="1.8"
           >
-            {status === 'success' ? t('form.success') : t('form.failed')}
+            {status === 'success' ? t('form.success', { wechat: t('contact.wechat') }) : t('form.failed')}
           </Text>
+
+          {status === 'success' && (
+            <Box
+              as="button"
+              type="button"
+              onClick={copyWechat}
+              mt={2}
+              fontFamily="mono"
+              fontSize="2xs"
+              fontWeight={600}
+              px={2.5}
+              py={1}
+              borderRadius="6px"
+              border="1px solid"
+              borderColor="var(--accent-color)"
+              bg="transparent"
+              color="var(--accent-color)"
+              cursor="pointer"
+              transition="background 0.2s ease, color 0.2s ease"
+              _hover={{ bg: 'var(--accent-color)', color: 'var(--card-bg)' }}
+              _focusVisible={{ outline: '2px solid var(--accent-color)', outlineOffset: '2px' }}
+            >
+              {copied
+                ? t('contact.copied')
+                : `${t('contact.wechatLabel')} ${t('contact.wechat')} · ${t('contact.copyHint')}`}
+            </Box>
+          )}
         </Box>
       )}
 

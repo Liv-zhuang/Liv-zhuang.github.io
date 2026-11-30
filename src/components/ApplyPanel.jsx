@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState } from 'react'
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { Box, Flex, Input, Text, Textarea, VStack } from '@chakra-ui/react'
 import { useTranslation } from 'react-i18next'
 import { CITY_I18N_KEYS, jobTitle } from '../lib/jobs'
@@ -16,6 +16,8 @@ import {
 // 隐藏 iframe 的名字：原生表单提交到它，页面不跳转
 const SINK_NAME = 'liv-form-sink'
 const SUBMIT_TIMEOUT_MS = 30000
+// 落到跨域页面（Formsubmit 的中间页）后，再等这么久看它会不会继续跳到我们的成功页
+const CROSS_ORIGIN_GRACE_MS = 8000
 
 const EMPTY_FORM = {
   name: '',
@@ -81,6 +83,7 @@ export default function ApplyPanel({ job, onCollapse }) {
   const sinkRef = useRef(null)
   const pendingRef = useRef(false)
   const timerRef = useRef(null)
+  const graceRef = useRef(null)
 
   const open = Boolean(job)
 
@@ -105,7 +108,12 @@ export default function ApplyPanel({ job, onCollapse }) {
     return () => cancelAnimationFrame(raf)
   }, [open, job?.id])
 
-  useEffect(() => () => clearTimeout(timerRef.current), [])
+  useEffect(() => {
+    return () => {
+      clearTimeout(timerRef.current)
+      clearTimeout(graceRef.current)
+    }
+  }, [])
 
   const locations = useMemo(() => {
     if (!job) return ''
@@ -137,8 +145,38 @@ export default function ApplyPanel({ job, onCollapse }) {
     setResumeError(null)
   }
 
-  // 原生提交：交给浏览器把 multipart（含附件）POST 到 Formsubmit，
-  // 结果由隐藏 iframe 落到 /thanks.html 来判定 —— 表单 AJAX 端点会丢附件，所以不能用它。
+  // 原生提交：交给浏览器把 multipart（含附件）POST 到 Formsubmit。
+  // 表单的 /ajax/ 端点会丢附件，所以必须走原生提交。
+  const settleSuccess = useCallback(() => {
+    if (!pendingRef.current) return
+    pendingRef.current = false
+    clearTimeout(timerRef.current)
+    clearTimeout(graceRef.current)
+    setStatus('success')
+    setForm(EMPTY_FORM)
+    setFile(null)
+    if (fileRef.current) fileRef.current.value = ''
+  }, [])
+
+  const settleFailed = useCallback(() => {
+    if (!pendingRef.current) return
+    pendingRef.current = false
+    clearTimeout(timerRef.current)
+    clearTimeout(graceRef.current)
+    setStatus('failed')
+  }, [])
+
+  // 成功页被加载时会给父页面发消息，这是最可靠的「真的成功了」信号
+  useEffect(() => {
+    const onMessage = (event) => {
+      if (event.origin !== window.location.origin) return
+      if (!event.data || event.data.type !== 'liv-form-success') return
+      settleSuccess()
+    }
+    window.addEventListener('message', onMessage)
+    return () => window.removeEventListener('message', onMessage)
+  }, [settleSuccess])
+
   const handleSubmit = (event) => {
     if (!valid || status === 'sending') {
       event.preventDefault()
@@ -147,35 +185,28 @@ export default function ApplyPanel({ job, onCollapse }) {
     setStatus('sending')
     pendingRef.current = true
     clearTimeout(timerRef.current)
-    timerRef.current = setTimeout(() => {
-      if (pendingRef.current) {
-        pendingRef.current = false
-        setStatus('failed')
-      }
-    }, SUBMIT_TIMEOUT_MS)
+    clearTimeout(graceRef.current)
+    timerRef.current = setTimeout(settleFailed, SUBMIT_TIMEOUT_MS)
   }
 
   const handleSinkLoad = () => {
     if (!pendingRef.current) return // iframe 初始 about:blank 的加载，忽略
     const frame = sinkRef.current
-    let landedOnThanks = false
+    let onThanks = false
     try {
       const loc = frame.contentWindow.location
-      landedOnThanks = loc.origin === window.location.origin && loc.pathname.endsWith('/thanks.html')
+      onThanks = loc.origin === window.location.origin && loc.pathname.endsWith('/thanks.html')
     } catch {
-      // 跨域无法读取 => 落在 Formsubmit 自己页面（多为报错页），视为未送达
-      landedOnThanks = false
+      onThanks = false
     }
-    pendingRef.current = false
-    clearTimeout(timerRef.current)
-    if (landedOnThanks) {
-      setStatus('success')
-      setForm(EMPTY_FORM)
-      setFile(null)
-      if (fileRef.current) fileRef.current.value = ''
-    } else {
-      setStatus('failed')
+    if (onThanks) {
+      settleSuccess()
+      return
     }
+    // Formsubmit 有时先返回一个 200 中间页（带 meta refresh）再跳成功页，
+    // 所以这里不立刻判失败，给它一段宽限时间；真正的成功由上面的 message 兜住。
+    clearTimeout(graceRef.current)
+    graceRef.current = setTimeout(settleFailed, CROSS_ORIGIN_GRACE_MS)
   }
 
   if (!open) {

@@ -74,5 +74,18 @@
       <p>如果 24 小时内没收到回复，可以直接加微信 19874502075 或发邮件到 zhuang9729@gmail.com。</p>
       <a href="https://liv-zhuang.github.io/#/jobs">返回职位列表</a>
     </div>
+    <script>
+      // 当这个页面被作为表单提交的隐藏 iframe 目标加载时，通知父页面「提交成功」。
+      // 父页面会校验 event.origin，避免被其它站点伪造。
+      ;(function () {
+        try {
+          if (window.parent && window.parent !== window) {
+            window.parent.postMessage({ type: 'liv-form-success' }, '*')
+          }
+        } catch (e) {
+          /* ignore */
+        }
+      })()
+    </script>
   </body>
 </html>

@@ -78,7 +78,13 @@ export async function submitToFormService({ source, subject, replyTo, fields, fi
     }
   })
 
-  if (file) body.append('attachment', file, file.name)
+  if (file) {
+    // Formsubmit 的 AJAX 模式不会自动识别 multipart 里的文件字段，
+    // 必须用 _attachments 显式声明「哪个字段要作为邮件附件」，否则文件会被丢掉。
+    // 参考：https://formsubmit.co/documentation（File uploads）+ 社区实测结论
+    body.append('attachment', file, file.name)
+    body.append('_attachments', 'attachment')
+  }
 
   try {
     const res = await fetch(resolveSubmitUrl(), {

@@ -164,8 +164,8 @@ git worktree remove $wt --force
 | Worker 地址 | `https://liv-stats.zhuang9729.workers.dev` |
 | 采集接口 | `POST /hit`（JSON：`{referrer, page}`，CORS 全开） |
 | 查询接口 | `GET /api/stats?token=<ADMIN_TOKEN>` |
-| KV namespace | `ad38f782689243f8888ab814b511be37`（title: `liv-stats`） |
-| 面板口令 | `ADMIN_TOKEN = liv848stats` ⚠️**私密，别写进任何公开文件** |
+| KV namespace | 见 Cloudflare 控制台（**id 不写进仓库**，title: `liv-stats`） |
+| 面板口令 | Worker secret `ADMIN_TOKEN`（**值不入库**；需要时从 Cloudflare Workers 设置里取，或本地私下记录） |
 | 面板文件 | `analytics/stats-panel.html`（桌面也有一份「访问统计面板.html」，双击即用，已预填地址+口令） |
 | 数据保留 | 90 天（日志）；UV 按天去重 |
 
@@ -177,12 +177,13 @@ git worktree remove $wt --force
   $d = "C:\Users\Lenovo\AppData\Local\Temp\opencode\cf-deploy"   # 内含 wrangler.toml + worker.js 副本
   # 改完 analytics/worker.js 后：
   Copy-Item ".\analytics\worker.js" "$d\worker.js" -Force
-  $env:CLOUDFLARE_API_TOKEN = "<用户提供，见下>" ; $env:CLOUDFLARE_ACCOUNT_ID = "05bdf8a0c45d218855d963538eba00f4"
+  $env:CLOUDFLARE_API_TOKEN = "<用你本机保存的，不要写进仓库>" ; $env:CLOUDFLARE_ACCOUNT_ID = "<从 Cloudflare 控制台复制，不入库>"
   & "$env:Path".Split(';')[0] # 确保 portable node 在 PATH
   npx wrangler deploy --config "$d\wrangler.toml"
   ```
-- **Cloudflare Account ID**：`05bdf8a0c45d218855d963538eba00f4`；workers.dev 子域：`zhuang9729`
+- **Cloudflare Account ID**：从 Cloudflare 控制台复制，**不入库**；workers.dev 子域：`zhuang9729`
 - ⚠️ **Cloudflare API Token 属敏感凭据，不要写进仓库/文档**，需要时向用户索取（前缀 `cfut_` 格式有效，`cfat_` 旧串已失效）。
+- ⚠️ **轮换待办**：`analytics/stats-panel.html` 曾在公开仓库里预填过面板口令、`HANDOFF.md` 也曾写入口令与 Account ID / KV id。这些值已存在于 git 历史中，**删除文件内容并不能撤回已公开的值** → 请在 Cloudflare 把 `ADMIN_TOKEN` 换成新值（Workers → Settings → Variables），旧值即作废。
 - 页脚另有一个**不蒜子**（第三方）计数器，和上面的自建统计是两套，别混。
 
 ---
@@ -216,3 +217,80 @@ git worktree remove $wt --force
 - 每次改动后：本地 build ✔ → 推送 → 线上 JS 指纹确认 ✔ → 无头浏览器 DOM 抽检关键文字 ✔ → 再向用户回报
 - 权限：GitHub 推送用用户授权 token（**localStorage 之外的临时文件** `%TEMP%\gh_token.txt`，含 repo+workflow scope）；不要提交任何 token
 - 不要 fork 别人的仓库；视觉参考 siriyep.github.io 但代码自研
+
+---
+
+## 11. v2 结构补充（粒子入口页 + 职位页 + 双评论区）
+
+> 本节为新增内容，取代第 2 节里"单页 section 堆叠"的旧描述；其余章节仍然有效。
+
+**路由**：hash 路由 `#/`（粒子首页）/ `#/about`（原首页内容）/ `#/jobs`（职位页），实现见 `src/lib/route.js`。
+刻意不引 `react-router-dom`。页内锚点（`#focus` / `#contact` / `#top`）不会被当成页面切换，`parseRoute` 对它返回 `null` 即保持当前视图。直接以 `/#focus` 打开会落到「关于我」页。
+
+```
+src/
+├── App.jsx                 # 按 route 切换三个视图
+├── lib/
+│   ├── route.js            # hash 路由（useRoute / parseRoute / initialRoute）
+│   ├── workerApi.js        # Worker 根地址（统计 / 留言板 / 排行榜共用）
+│   ├── forms.js            # 三个表单共用的第三方表单服务（FORM_ENDPOINT 在这里）
+│   ├── comments.js         # 公开留言板接口
+│   ├── scores.js           # 2048 联机排行榜接口
+│   ├── game2048.js         # 2048 纯逻辑（滑动合并 / 计分 / 判负），无 React 依赖，可单独跑测试
+│   └── jobs.js             # 职位数据读取、地区筛选、中英文案取值
+├── data/jobs.json          # 12 条：11 条国内（Excel 原值）+ 1 条海外（北美 / 新加坡）
+│                           # 字段 title / titleEn / searchFocus / searchFocusEn / location / region
+├── pages/
+│   ├── ParticleLanding.jsx # 首页：粒子场 + 自定义光标 + 两个入口 + 彩蛋小方块
+│   ├── AboutPage.jsx       # 关于我 = Hero/Skills/Track/Contact 原样 + 人脉 + 留言板 + Footer
+│   ├── JobsPage.jsx        # 职位页：地区筛选 + 卡片 + 申请面板 + 人脉 + 联系方式 + 留言板 + Footer
+│   └── Play2048.jsx        # 彩蛋页 #/play：游戏窗口（标题栏/状态条/舞台）+ 规则 + 排行榜 + 留言板
+└── components/
+    ├── ParticleField.jsx   # 原生 canvas + rAF 粒子（参数集中在 PARTICLE_CONFIG）
+    ├── CursorReticle.jsx   # 首页自定义光标（准星 + 十字刻度；触摸设备不启用）
+    ├── FishTile.jsx        # 首页右下角的小方块：线描鱼 SVG → 跳 #/play
+    ├── JobCard.jsx         # 职位卡片（点卡片或「我有兴趣」都出共享申请面板）
+    ├── ApplyPanel.jsx      # 全页唯一的共享申请面板
+    ├── NetworkChips.jsx    # 「需要人脉随时联系」31 个 chip
+    └── Comments.jsx        # 公开留言板（昵称 + 留言，所有人可见；两页各一个）
+```
+
+**表单**：三个表单（`job_card` / `comment_about` / `comment_jobs`）统一走 `src/lib/forms.js` 的 `FORM_ENDPOINT`，当前是 Formsubmit。
+`resolveSubmitUrl()` 会把 `formsubmit.co/<email>` 自动改写成它的 `/ajax/` 端点——普通端点会 302 到感谢页且无 CORS 头，fetch 读不到真实结果，会把失败误报成成功。
+**首次需要激活**：提交一次后 Formsubmit 会往收件箱发激活邮件，点确认后才会真正投递。未激活时"成功返回但不投递"。
+
+**职位中英文**：`jobs.json` 里 `title` / `searchFocus` 是 Excel 原值（中文），`titleEn` / `searchFocusEn` 是用户提供的英文文案。
+取值统一走 `jobTitle(job, language)` / `jobSearchFocus(job, language)`，英文缺失时回落中文原值（不机翻）。
+**已无搜索框、无方向/类型筛选**；只剩「工作地点 = 全部 / 国内 / 海外」，按 `region` 字段（`domestic` / `overseas`）匹配。
+⚠️ `job-12`（具身-世界模型/vla/agent，北美/新加坡）是**用户口述补充**的海外职位，不是 Excel 里的数据，不要当成编造内容删掉。
+
+**公开留言板**：前端 `src/lib/comments.js`（`COMMENTS_API` 填 Worker 根地址），后端是 `analytics/worker.js` 新增的 `GET/POST /comments`。
+- `POST /comments`：`{page, nickname, body}` → 存 KV `comment:<page>:<ts>:<rand>`（metadata 里存昵称/正文/时间），有效期 1 年，同 IP 20 秒限一条。
+- `GET /comments?page=about|jobs`：按时间倒序返回最近 50 条。
+- **不需要填邮箱**，昵称与留言本身就是公开内容；`/hit` 与 `/api/stats` 未改动。
+- Worker 未部署时页面显示「评论区待部署」，不会假装有数据。
+
+**彩蛋页 2048（`#/play`）**：首页右下角的小方块（`FishTile`，线描鱼 SVG）点进来。
+- 界面按用户指定参考（chongjiesi.site/games「游戏大厅」）做成**游戏窗口**：标题栏（红黄绿灯 + 标题 + 得分 + 暂停 / 重开 / `?` / `×` 关闭）→ 状态条（进行中 / 最高 / 分类）→ 舞台（棋盘 + 按键提示）→ 玩法弹窗（`?`）→ 暂停遮罩 → 「本局结束」结算弹窗。
+- **游戏配色写死在 `Play2048.jsx` 的 `G` 常量里，刻意不跟随站点明暗主题**：浅色主题下窗口依然是深色。改配色只改 `G` 与 `TILE_COLORS`。
+- 格子刻意**大小不一**：方块边长按数值递增（`tileRatio`：2 ≈ 60% 格宽 → 2048 ≈ 99%），并按行列+数值给一个固定的 ±2.25° 旋转（`tileAngle`），看起来是抽象的拼贴而非整齐网格。
+- 游戏逻辑全在 `src/lib/game2048.js`（纯函数，无 React），`Play2048.jsx` 只负责状态与渲染。
+- 操作：方向键 / WASD / 触屏滑动；暂停、重开；一次移动内每个数字只合并一次；达到 2048 弹提示但可继续。
+- 结束态是**弹窗**：最终得分 + 昵称 + 「提交成绩」+「暂不提交，再玩一局」；昵称与最高分存 localStorage。
+- 排行榜走后端 `GET/POST /scores`：存 KV `score:<ts>:<rand>`，按分数倒序取前 20（前端显示前 10），同 IP 5 秒限一条，昵称截断到 16 字、分数限制在 1..1000000。
+- 排行榜下面还有一块**互动交流区**，复用 `Comments`，`page="play"`（Worker 的 `COMMENT_PAGES` 已加入 `play`）。
+- 未部署时排行榜显示「排行榜待部署」，提交会明确提示未送达，**不会假装上榜**。
+- ⚠️ `/comments` 与 `/scores` 是**同一次部署**上线的，部署后两者一起生效。
+
+**构建环境变化**：文档第 4 节的便携 Node 目录已被清空（只剩 `node_modules`，没有 `node.exe`）。现在用 DSH 自带 Node 直接跑 vite：
+
+```powershell
+$node = "C:\Users\Lenovo\.dsh\dsh-runtimes\dsh-primary-runtime\dependencies\node\bin\node.exe"
+& $node "node_modules\vite\bin\vite.js" build
+```
+
+**工程侧现状**：
+- 字体只 import `noto-sans-sc` 的 **400 / 700**（500 已移除）；产物从 602 文件 / 16.95MB 降到 412 文件 / 11.63MB
+- `vite.config.js` 用 `manualChunks` 拆成 6 个包（react / ui / icons / i18n / vendor / app），不再是单个 600KB 大包
+- **`public/cv/resume.pdf` 已入库**（原先只在 `gh-pages` 上手工放，会被 `force_orphan` 冲掉）——以后换简历改这个文件即可，不要再往 `gh-pages` 传
+- `src/index.css` 新增 `--prompt-color` 变量（theme.js 里有 `prompt` token，但 CSS 变量此前缺失）

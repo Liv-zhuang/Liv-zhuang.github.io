@@ -19,17 +19,39 @@ import { FaBars, FaXmark, FaGithub, FaLinkedin, FaEnvelope, FaFilePdf, FaSun } f
 import { FiMoon } from 'react-icons/fi'
 import { useTranslation } from 'react-i18next'
 import WechatQRButton from './WechatQRButton'
+import { HASH_ABOUT, HASH_HOME, HASH_JOBS } from '../lib/route'
 
-const LINKS = [
-  { key: 'nav.skills', href: '#focus' },
-  { key: 'nav.track', href: '#track' },
-  { key: 'nav.contact', href: '#contact' },
-]
+const buildLinks = (route) => {
+  if (route === 'about') {
+    return [
+      { key: 'nav.home', href: HASH_HOME },
+      { key: 'nav.contact', href: '#contact' },
+      { key: 'nav.network', href: '#network' },
+      { key: 'nav.jobs', href: HASH_JOBS },
+    ]
+  }
+  if (route === 'jobs') {
+    return [
+      { key: 'nav.home', href: HASH_HOME },
+      { key: 'nav.network', href: '#network' },
+      { key: 'nav.contact', href: '#contact' },
+      { key: 'nav.about', href: HASH_ABOUT },
+    ]
+  }
+  if (route === 'play') {
+    return [
+      { key: 'nav.home', href: HASH_HOME },
+      { key: 'nav.about', href: HASH_ABOUT },
+      { key: 'nav.jobs', href: HASH_JOBS },
+    ]
+  }
+  return [
+    { key: 'nav.about', href: HASH_ABOUT },
+    { key: 'nav.jobs', href: HASH_JOBS },
+  ]
+}
 
-const getLinks = (hasTrack) =>
-  LINKS.filter((l) => l.key !== 'nav.track' || hasTrack)
-
-export default function Navbar() {
+export default function Navbar({ route = 'home' }) {
   const { t, i18n } = useTranslation()
   const { colorMode, toggleColorMode } = useColorMode()
   const { isOpen, onOpen, onClose } = useDisclosure()
@@ -37,8 +59,7 @@ export default function Navbar() {
   const logoGradient = isDark
     ? 'linear(112deg, #f0854e, #d76ad4, #8aa2f2)'
     : 'linear(112deg, #ef6a38, #c44fbf, #3a5fd9)'
-  const trackCases = t('track.cases', { returnObjects: true })
-  const links = getLinks(Array.isArray(trackCases) && trackCases.some((c) => !c.hidden))
+  const links = buildLinks(route)
 
   const toggleLang = () => {
     i18n.changeLanguage(i18n.language === 'zh' ? 'en' : 'zh')
@@ -95,7 +116,8 @@ export default function Navbar() {
         </Box>
 
         <ChakraLink
-          href="#top"
+          href={HASH_HOME}
+          aria-label="Liv Zhuang"
           display={{ base: 'none', md: 'flex' }}
           alignItems="center"
           justifyContent="center"

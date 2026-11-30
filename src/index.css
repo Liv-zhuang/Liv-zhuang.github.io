@@ -10,6 +10,7 @@
   --accent-color: #3a5fd9;
   --accent-strong: #2542a6;
   --accent-light: rgba(58, 95, 217, 0.09);
+  --prompt-color: #be4519;
   --border-color: rgba(76, 66, 43, 0.14);
   --border-strong: rgba(76, 66, 43, 0.24);
   --shadow-sm: 0 1px 2px rgba(24, 26, 31, 0.04), 0 5px 14px -6px rgba(24, 26, 31, 0.08);
@@ -33,6 +34,7 @@
   --accent-color: #8aa2f2;
   --accent-strong: #a8bbf7;
   --accent-light: rgba(138, 162, 242, 0.13);
+  --prompt-color: #f0925e;
   --border-color: rgba(160, 158, 180, 0.15);
   --border-strong: rgba(160, 158, 180, 0.3);
   --shadow-sm: 0 1px 2px rgba(0, 0, 0, 0.2), 0 5px 14px -6px rgba(0, 0, 0, 0.4);

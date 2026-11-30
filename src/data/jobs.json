@@ -1,0 +1,110 @@
+[
+  {
+    "id": "job-01",
+    "title": "llm-预训练",
+    "titleEn": "llm-pretrain",
+    "searchFocus": "同等经验同学",
+    "searchFocusEn": "same-experience peers",
+    "location": ["北京", "上海", "深圳"],
+    "region": "domestic"
+  },
+  {
+    "id": "job-02",
+    "title": "llm-后训练/强化学习",
+    "titleEn": "llm-posttrain/RL",
+    "searchFocus": "同等经验同学",
+    "searchFocusEn": "same-experience peers",
+    "location": ["北京", "上海", "深圳"],
+    "region": "domestic"
+  },
+  {
+    "id": "job-03",
+    "title": "llm-训练infra/推理infra/算力调度",
+    "titleEn": "llm-training infra/inference infra/compute scheduling",
+    "searchFocus": "同等经验同学",
+    "searchFocusEn": "same-experience peers",
+    "location": ["北京", "上海", "深圳"],
+    "region": "domestic"
+  },
+  {
+    "id": "job-04",
+    "title": "vlm-预训练",
+    "titleEn": "vlm-pretrain",
+    "searchFocus": "看llm预训练或同等经验同学",
+    "searchFocusEn": "llm pretrain or same-experience peers",
+    "location": ["北京", "上海", "深圳"],
+    "region": "domestic"
+  },
+  {
+    "id": "job-05",
+    "title": "vlm-后训练/强化学习",
+    "titleEn": "vlm-posttrain/RL",
+    "searchFocus": "同等经验同学",
+    "searchFocusEn": "same-experience peers",
+    "location": ["北京", "上海", "深圳"],
+    "region": "domestic"
+  },
+  {
+    "id": "job-06",
+    "title": "aigc（图/视频/3D）-预训练",
+    "titleEn": "aigc (image/video/3D)-pretrain",
+    "searchFocus": "同等经验同学",
+    "searchFocusEn": "same-experience peers",
+    "location": ["北京", "上海", "深圳"],
+    "region": "domestic"
+  },
+  {
+    "id": "job-07",
+    "title": "aigc（图/视频/3D）-后训练/强化学习",
+    "titleEn": "aigc (image/video/3D)-posttrain/RL",
+    "searchFocus": "同等经验同学",
+    "searchFocusEn": "same-experience peers",
+    "location": ["北京", "上海", "深圳"],
+    "region": "domestic"
+  },
+  {
+    "id": "job-08",
+    "title": "aigc（图/视频/3D）-训练infra/推理infra/算力调度",
+    "titleEn": "aigc (image/video/3D)-training infra/inference infra/compute scheduling",
+    "searchFocus": "同等经验同学",
+    "searchFocusEn": "same-experience peers",
+    "location": ["北京", "上海", "深圳"],
+    "region": "domestic"
+  },
+  {
+    "id": "job-09",
+    "title": "具身-世界模型/vla/agent",
+    "titleEn": "embodied-world model/vla/agent",
+    "searchFocus": "看llm/vlm预训练同学或具身同等经验同学",
+    "searchFocusEn": "llm/vlm pretrain or embodied same-experience peers",
+    "location": ["北京", "上海", "深圳"],
+    "region": "domestic"
+  },
+  {
+    "id": "job-10",
+    "title": "具身-后训练/强化学习",
+    "titleEn": "embodied-posttrain/RL",
+    "searchFocus": "同等经验同学",
+    "searchFocusEn": "same-experience peers",
+    "location": ["北京", "上海", "深圳"],
+    "region": "domestic"
+  },
+  {
+    "id": "job-11",
+    "title": "agent-基座/RL/code/search/use",
+    "titleEn": "agent-foundation/RL/code/search/use",
+    "searchFocus": "同等经验同学",
+    "searchFocusEn": "same-experience peers",
+    "location": ["北京", "上海", "深圳"],
+    "region": "domestic"
+  },
+  {
+    "id": "job-12",
+    "title": "具身-世界模型/vla/agent",
+    "titleEn": "embodied-world model/vla/agent",
+    "searchFocus": "同等经验同学",
+    "searchFocusEn": "same-experience peers",
+    "location": ["北美", "新加坡"],
+    "region": "overseas"
+  }
+]

@@ -11,6 +11,169 @@ const CORS = {
 const LOG_TTL = 60 * 60 * 24 * 90 // 90 天
 const UV_TTL = 60 * 60 * 24 * 4 // 4 天
 
+// ── 公开留言板 ──────────────────────────────────────────────
+const COMMENT_TTL = 60 * 60 * 24 * 365 // 1 年
+const COMMENT_LIST_LIMIT = 50
+const COMMENT_MAX_NAME = 24
+const COMMENT_MAX_BODY = 600
+const COMMENT_RATE_TTL = 20 // 秒：同一 IP 20 秒只能发一条
+const COMMENT_PAGES = { about: true, jobs: true, play: true }
+
+// ── 2048 联机排行榜 ─────────────────────────────────────────
+const SCORE_TTL = 60 * 60 * 24 * 365 // 1 年
+const SCORE_LIST_LIMIT = 20
+const SCORE_MAX_NAME = 16
+const SCORE_MAX_VALUE = 1000000
+const SCORE_RATE_TTL = 5 // 秒：同一 IP 5 秒只能提交一次
+
+function json(data, status = 200) {
+  return new Response(JSON.stringify(data), {
+    status,
+    headers: { ...CORS, 'Content-Type': 'application/json' },
+  })
+}
+
+function cleanText(value, max) {
+  return String(value == null ? '' : value)
+    .replace(/[\u0000-\u001f\u007f]/g, ' ')
+    .trim()
+    .slice(0, max)
+}
+
+function commentPage(value) {
+  const page = String(value || '').trim()
+  return COMMENT_PAGES[page] ? page : null
+}
+
+async function handleCommentsList(request, env) {
+  let page = null
+  try {
+    page = commentPage(new URL(request.url).searchParams.get('page'))
+  } catch (e) {
+    page = null
+  }
+  if (!page) return json({ ok: false, error: 'bad-page' }, 400)
+
+  const items = []
+  let cursor
+  try {
+    do {
+      const res = await env.KV.list({ prefix: `comment:${page}:`, limit: 1000, cursor })
+      for (const key of res.keys) {
+        const meta = key.metadata || {}
+        if (!meta.body) continue
+        items.push({ nickname: meta.nickname || '', body: meta.body, ts: meta.ts || 0 })
+      }
+      cursor = res.list_complete ? undefined : res.cursor
+    } while (cursor)
+  } catch (e) {
+    /* KV 未绑定等情况：返回空列表 */
+  }
+
+  items.sort((a, b) => (b.ts || 0) - (a.ts || 0))
+  return json({ ok: true, comments: items.slice(0, COMMENT_LIST_LIMIT) })
+}
+
+async function handleCommentsPost(request, env) {
+  let body = {}
+  try {
+    body = await request.json()
+  } catch (e) {
+    body = {}
+  }
+
+  const page = commentPage(body.page)
+  if (!page) return json({ ok: false, error: 'bad-page' }, 400)
+
+  const nickname = cleanText(body.nickname, COMMENT_MAX_NAME)
+  const text = cleanText(body.body, COMMENT_MAX_BODY)
+  if (!nickname || !text) return json({ ok: false, error: 'empty' }, 400)
+
+  const ip = request.headers.get('cf-connecting-ip') || ''
+  if (ip) {
+    try {
+      const key = `cmt-rl:${sha(ip)}`
+      if (await env.KV.get(key)) return json({ ok: false, error: 'rate-limited' }, 429)
+      await env.KV.put(key, '1', { expirationTtl: COMMENT_RATE_TTL })
+    } catch (e) {
+      /* 限流失败不阻断正常留言 */
+    }
+  }
+
+  const ts = Date.now()
+  try {
+    await env.KV.put(`comment:${page}:${ts}:${Math.random().toString(36).slice(2, 8)}`, '', {
+      metadata: { nickname, body: text, ts },
+      expirationTtl: COMMENT_TTL,
+    })
+  } catch (e) {
+    return json({ ok: false, error: 'storage' }, 500)
+  }
+
+  return json({ ok: true, comment: { nickname, body: text, ts } })
+}
+
+async function handleScoresList(request, env) {
+  const items = []
+  let cursor
+  try {
+    do {
+      const res = await env.KV.list({ prefix: 'score:', limit: 1000, cursor })
+      for (const key of res.keys) {
+        const meta = key.metadata || {}
+        if (typeof meta.score !== 'number') continue
+        items.push({ name: meta.name || '', score: meta.score, ts: meta.ts || 0 })
+      }
+      cursor = res.list_complete ? undefined : res.cursor
+    } while (cursor)
+  } catch (e) {
+    /* KV 未绑定等情况：返回空榜 */
+  }
+
+  items.sort((a, b) => b.score - a.score || (a.ts || 0) - (b.ts || 0))
+  return json({ ok: true, scores: items.slice(0, SCORE_LIST_LIMIT) })
+}
+
+async function handleScoresPost(request, env) {
+  let body = {}
+  try {
+    body = await request.json()
+  } catch (e) {
+    body = {}
+  }
+
+  const name = cleanText(body.name, SCORE_MAX_NAME)
+  const score = Math.floor(Number(body.score))
+  if (!name) return json({ ok: false, error: 'empty-name' }, 400)
+  if (!Number.isFinite(score) || score <= 0 || score > SCORE_MAX_VALUE) {
+    return json({ ok: false, error: 'bad-score' }, 400)
+  }
+
+  const ip = request.headers.get('cf-connecting-ip') || ''
+  if (ip) {
+    try {
+      const key = `score-rl:${sha(ip)}`
+      if (await env.KV.get(key)) return json({ ok: false, error: 'rate-limited' }, 429)
+      await env.KV.put(key, '1', { expirationTtl: SCORE_RATE_TTL })
+    } catch (e) {
+      /* 限流失败不阻断提交 */
+    }
+  }
+
+  const ts = Date.now()
+  try {
+    await env.KV.put(`score:${ts}:${Math.random().toString(36).slice(2, 8)}`, '', {
+      metadata: { name, score, ts },
+      expirationTtl: SCORE_TTL,
+    })
+  } catch (e) {
+    return json({ ok: false, error: 'storage' }, 500)
+  }
+
+  return json({ ok: true })
+}
+
+
 function sha(input) {
   let h = 2166136261
   for (let i = 0; i < input.length; i++) {
@@ -142,7 +305,19 @@ async function handleRequest(request) {
   if (url.pathname === '/api/stats' && request.method === 'GET') {
     return handleStats(request, env)
   }
-  return new Response('not found', { status: 404 })
+  if (url.pathname === '/comments' && request.method === 'GET') {
+    return handleCommentsList(request, env)
+  }
+  if (url.pathname === '/comments' && request.method === 'POST') {
+    return handleCommentsPost(request, env)
+  }
+  if (url.pathname === '/scores' && request.method === 'GET') {
+    return handleScoresList(request, env)
+  }
+  if (url.pathname === '/scores' && request.method === 'POST') {
+    return handleScoresPost(request, env)
+  }
+  return new Response('not found', { status: 404, headers: CORS })
 }
 
 addEventListener('fetch', (event) => {

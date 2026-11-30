@@ -6,6 +6,7 @@ import { motion } from 'framer-motion'
 import ParticleField from '../components/ParticleField'
 import CursorReticle from '../components/CursorReticle'
 import FishTile from '../components/FishTile'
+import Footer from '../components/Footer'
 import { HASH_ABOUT, HASH_JOBS } from '../lib/route'
 
 const MotionBox = motion(Box)
@@ -72,7 +73,8 @@ export default function ParticleLanding() {
   )
 
   return (
-    <Box position="relative" minH="calc(100vh - 70px)" display="flex" alignItems="center" py={[10, 16]} ref={sectionRef}>
+    <>
+      <Box position="relative" minH="calc(100vh - 70px)" display="flex" alignItems="center" py={[10, 16]} ref={sectionRef}>
       <ParticleField />
       <CursorReticle containerRef={sectionRef} />
 
@@ -117,6 +119,12 @@ export default function ParticleLanding() {
           </Box>
         </VStack>
       </Container>
-    </Box>
+      </Box>
+
+      {/* 页脚：© + 访问量 / 访客数（不蒜子）。放在粒子层之上，避免被 canvas 盖住 */}
+      <Box position="relative" zIndex={1}>
+        <Footer />
+      </Box>
+    </>
   )
 }

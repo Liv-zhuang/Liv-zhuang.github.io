@@ -49,17 +49,6 @@ function tileColor(value) {
   return { bg: TILE_COLORS[index], ink: index <= 4 ? '#241c14' : '#fdf8f0' }
 }
 
-// 格子大小不一：数值越大，方块越大（小数字也尽量占满格子）
-function tileRatio(value) {
-  const step = Math.log2(value)
-  return Math.min(0.86 + (step - 1) * 0.02, 1)
-}
-
-function tileAngle(value, r, c) {
-  const step = Math.log2(value)
-  return (((step * 13 + r * 7 + c * 11) % 7) - 3) * 0.75
-}
-
 function tileFont(value) {
   const len = String(value).length
   if (len >= 5) return ['12px', '15px']
@@ -395,22 +384,20 @@ export default function Play2048() {
                         {value ? (
                           <Flex
                             position="absolute"
+                            inset="-1px"
                             align="center"
                             justify="center"
-                            w={`${tileRatio(value) * 100}%`}
-                            h={`${tileRatio(value) * 100}%`}
                             bg={color.bg}
                             color={color.ink}
-                            borderRadius="8px"
+                            borderRadius="9px"
                             fontFamily="mono"
                             fontWeight={900}
                             fontSize={tileFont(value)}
                             lineHeight="1"
                             userSelect="none"
-                            style={{ transform: `rotate(${tileAngle(value, r, c)}deg)` }}
                             sx={{
                               boxShadow: '0 10px 22px -10px rgba(0,0,0,0.75), inset 0 1px 0 rgba(255,255,255,0.28)',
-                              transition: 'width 0.14s ease, height 0.14s ease, background 0.14s ease',
+                              transition: 'background 0.14s ease',
                             }}
                           >
                             {value}

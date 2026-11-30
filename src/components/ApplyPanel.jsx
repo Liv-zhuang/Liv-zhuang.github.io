@@ -1,15 +1,21 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
-import { Box, Flex, HStack, Input, Text, Textarea, VStack } from '@chakra-ui/react'
+import { Box, Flex, Input, Text, Textarea, VStack } from '@chakra-ui/react'
 import { useTranslation } from 'react-i18next'
 import { CITY_I18N_KEYS, jobTitle } from '../lib/jobs'
 import {
+  FORM_ENDPOINT,
   FORM_SOURCES,
+  RESUME_EXTENSIONS,
+  RESUME_FIELD,
   isEmail,
   isFormConfigured,
-  RESUME_EXTENSIONS,
-  submitToFormService,
+  thanksUrl,
   validateResume,
 } from '../lib/forms'
+
+// 隐藏 iframe 的名字：原生表单提交到它，页面不跳转
+const SINK_NAME = 'liv-form-sink'
+const SUBMIT_TIMEOUT_MS = 30000
 
 const EMPTY_FORM = {
   name: '',
@@ -67,20 +73,26 @@ export default function ApplyPanel({ job, onCollapse }) {
   const [form, setForm] = useState(EMPTY_FORM)
   const [file, setFile] = useState(null)
   const [resumeError, setResumeError] = useState(null)
-  const [status, setStatus] = useState('idle')
+  const [status, setStatus] = useState('idle') // idle | sending | success | failed
+
   const panelRef = useRef(null)
   const nameRef = useRef(null)
   const fileRef = useRef(null)
+  const sinkRef = useRef(null)
+  const pendingRef = useRef(false)
+  const timerRef = useRef(null)
 
   const open = Boolean(job)
 
   // 每次切换职位：重置表单 + 聚焦首个输入框 + 平滑滚动到面板
   useEffect(() => {
-    if (!open) return
+    if (!open) return undefined
     setForm(EMPTY_FORM)
     setFile(null)
     setResumeError(null)
     setStatus('idle')
+    pendingRef.current = false
+    clearTimeout(timerRef.current)
     if (fileRef.current) fileRef.current.value = ''
     const raf = requestAnimationFrame(() => {
       try {
@@ -93,6 +105,8 @@ export default function ApplyPanel({ job, onCollapse }) {
     return () => cancelAnimationFrame(raf)
   }, [open, job?.id])
 
+  useEffect(() => () => clearTimeout(timerRef.current), [])
+
   const locations = useMemo(() => {
     if (!job) return ''
     return job.location.map((city) => t(CITY_I18N_KEYS[city] || city)).join(' / ')
@@ -100,13 +114,14 @@ export default function ApplyPanel({ job, onCollapse }) {
 
   // 标题与邮件主题跟随当前语言（英文文案由用户提供，缺失时回落中文）
   const localizedTitle = job ? jobTitle(job, i18n.language) : ''
+  const mailSubject = job ? t('apply.title', { job: localizedTitle }) : ''
 
   const valid = form.name.trim() !== '' && form.contact.trim() !== '' && isEmail(form.email) && !resumeError
 
   const update = (key) => (event) => {
     const value = event.target.value
     setForm((prev) => ({ ...prev, [key]: value }))
-    if (status !== 'idle' && status !== 'sending') setStatus('idle')
+    if (status === 'success' || status === 'failed') setStatus('idle')
   }
 
   const onFileChange = (event) => {
@@ -122,35 +137,42 @@ export default function ApplyPanel({ job, onCollapse }) {
     setResumeError(null)
   }
 
-  const handleSubmit = async (event) => {
-    event.preventDefault()
-    if (!valid || status === 'sending') return
+  // 原生提交：交给浏览器把 multipart（含附件）POST 到 Formsubmit，
+  // 结果由隐藏 iframe 落到 /thanks.html 来判定 —— 表单 AJAX 端点会丢附件，所以不能用它。
+  const handleSubmit = (event) => {
+    if (!valid || status === 'sending') {
+      event.preventDefault()
+      return
+    }
     setStatus('sending')
-    const result = await submitToFormService({
-      source: FORM_SOURCES.jobCard,
-      subject: t('apply.title', { job: localizedTitle }),
-      replyTo: form.email.trim(),
-      fields: {
-        name: form.name.trim(),
-        contact: form.contact.trim(),
-        org: form.org.trim(),
-        profileLink: form.profileLink.trim(),
-        message: form.message.trim(),
-        jobId: job.id,
-        jobTitle: localizedTitle,
-      },
-      file,
-    })
-    if (result.ok) {
+    pendingRef.current = true
+    clearTimeout(timerRef.current)
+    timerRef.current = setTimeout(() => {
+      if (pendingRef.current) {
+        pendingRef.current = false
+        setStatus('failed')
+      }
+    }, SUBMIT_TIMEOUT_MS)
+  }
+
+  const handleSinkLoad = () => {
+    if (!pendingRef.current) return // iframe 初始 about:blank 的加载，忽略
+    const frame = sinkRef.current
+    let landedOnThanks = false
+    try {
+      const loc = frame.contentWindow.location
+      landedOnThanks = loc.origin === window.location.origin && loc.pathname.endsWith('/thanks.html')
+    } catch {
+      // 跨域无法读取 => 落在 Formsubmit 自己页面（多为报错页），视为未送达
+      landedOnThanks = false
+    }
+    pendingRef.current = false
+    clearTimeout(timerRef.current)
+    if (landedOnThanks) {
       setStatus('success')
       setForm(EMPTY_FORM)
       setFile(null)
       if (fileRef.current) fileRef.current.value = ''
-    } else if (result.code === 'not-configured') {
-      setStatus('not-configured')
-    } else if (result.code === 'rejected' && /activat/i.test(result.message || '')) {
-      // Formsubmit 未激活：邮件没投递，明确告诉用户去点激活链接
-      setStatus('not-activated')
     } else {
       setStatus('failed')
     }
@@ -158,14 +180,7 @@ export default function ApplyPanel({ job, onCollapse }) {
 
   if (!open) {
     return (
-      <Box
-        border="1px dashed"
-        borderColor="var(--border-color)"
-        borderRadius="10px"
-        px={4}
-        py={5}
-        textAlign="center"
-      >
+      <Box border="1px dashed" borderColor="var(--border-color)" borderRadius="10px" px={4} py={5} textAlign="center">
         <Text fontFamily="mono" fontSize="xs" color="var(--muted-text)">
           {t('apply.chooseJob')}
         </Text>
@@ -173,7 +188,7 @@ export default function ApplyPanel({ job, onCollapse }) {
     )
   }
 
-  const showResult = status === 'success' || status === 'failed' || status === 'not-configured' || status === 'not-activated'
+  const showResult = status === 'success' || status === 'failed'
 
   return (
     <Box
@@ -207,22 +222,30 @@ export default function ApplyPanel({ job, onCollapse }) {
       </Flex>
 
       {!isFormConfigured() && (
-        <Box
-          mb={4}
-          px={3}
-          py={2}
-          border="1px dashed"
-          borderColor="var(--accent-color)"
-          borderRadius="7px"
-          bg="var(--accent-light)"
-        >
+        <Box mb={4} px={3} py={2} border="1px dashed" borderColor="var(--accent-color)" borderRadius="7px" bg="var(--accent-light)">
           <Text fontFamily="mono" fontSize="2xs" color="var(--accent-color)">
             {t('form.badge')}
           </Text>
         </Box>
       )}
 
-      <Box as="form" onSubmit={handleSubmit} noValidate>
+      <form
+        action={FORM_ENDPOINT}
+        method="post"
+        encType="multipart/form-data"
+        target={SINK_NAME}
+        onSubmit={handleSubmit}
+        noValidate
+      >
+        {/* Formsubmit 控制字段 */}
+        <input type="hidden" name="_subject" value={mailSubject} readOnly />
+        <input type="hidden" name="_replyto" value={form.email} readOnly />
+        <input type="hidden" name="_template" value="table" readOnly />
+        <input type="hidden" name="_captcha" value="false" readOnly />
+        <input type="hidden" name="_next" value={thanksUrl()} readOnly />
+        <input type="hidden" name="source" value={FORM_SOURCES.jobCard} readOnly />
+        <input type="hidden" name="jobId" value={job.id} readOnly />
+        <input type="hidden" name="jobTitle" value={localizedTitle} readOnly />
         {/* 蜜罐：正常用户看不到也填不到 */}
         <input
           type="text"
@@ -233,15 +256,12 @@ export default function ApplyPanel({ job, onCollapse }) {
           style={{ position: 'absolute', left: '-9999px', width: 1, height: 1, opacity: 0 }}
         />
 
-        <Box
-          display="grid"
-          gridTemplateColumns="repeat(auto-fit, minmax(190px, 1fr))"
-          gap="12px"
-        >
+        <Box display="grid" gridTemplateColumns="repeat(auto-fit, minmax(190px, 1fr))" gap="12px">
           <Box>
             <FieldLabel htmlFor="apply-name" label={t('apply.name')} required />
             <Input
               id="apply-name"
+              name="name"
               ref={nameRef}
               value={form.name}
               onChange={update('name')}
@@ -255,6 +275,7 @@ export default function ApplyPanel({ job, onCollapse }) {
             <FieldLabel htmlFor="apply-contact" label={t('apply.contact')} required />
             <Input
               id="apply-contact"
+              name="contact"
               value={form.contact}
               onChange={update('contact')}
               placeholder={t('apply.contactPh')}
@@ -267,6 +288,7 @@ export default function ApplyPanel({ job, onCollapse }) {
             <FieldLabel htmlFor="apply-email" label={t('apply.email')} required />
             <Input
               id="apply-email"
+              name="email"
               type="email"
               value={form.email}
               onChange={update('email')}
@@ -281,6 +303,7 @@ export default function ApplyPanel({ job, onCollapse }) {
             <FieldLabel htmlFor="apply-org" label={t('apply.org')} optional />
             <Input
               id="apply-org"
+              name="org"
               value={form.org}
               onChange={update('org')}
               placeholder={t('apply.orgPh')}
@@ -292,6 +315,7 @@ export default function ApplyPanel({ job, onCollapse }) {
             <FieldLabel htmlFor="apply-profile" label={t('apply.profileLink')} optional />
             <Input
               id="apply-profile"
+              name="profileLink"
               value={form.profileLink}
               onChange={update('profileLink')}
               placeholder={t('apply.profileLinkPh')}
@@ -312,6 +336,7 @@ export default function ApplyPanel({ job, onCollapse }) {
             >
               <input
                 id="apply-resume"
+                name={RESUME_FIELD}
                 ref={fileRef}
                 type="file"
                 accept={RESUME_EXTENSIONS.map((ext) => `.${ext}`).join(',')}
@@ -340,6 +365,7 @@ export default function ApplyPanel({ job, onCollapse }) {
             <FieldLabel htmlFor="apply-message" label={t('apply.message')} optional />
             <Textarea
               id="apply-message"
+              name="message"
               value={form.message}
               onChange={update('message')}
               placeholder={t('apply.messagePh')}
@@ -405,7 +431,16 @@ export default function ApplyPanel({ job, onCollapse }) {
             {t('apply.collapse')}
           </Box>
         </Flex>
-      </Box>
+      </form>
+
+      {/* 隐藏提交目标：不跳页，靠落到 /thanks.html 判定成功 */}
+      <iframe
+        ref={sinkRef}
+        name={SINK_NAME}
+        title="form-sink"
+        onLoad={handleSinkLoad}
+        style={{ display: 'none' }}
+      />
 
       {showResult && (
         <Box
@@ -423,10 +458,7 @@ export default function ApplyPanel({ job, onCollapse }) {
             color={status === 'success' ? 'var(--accent-color)' : 'var(--prompt-color)'}
             lineHeight="1.7"
           >
-            {status === 'success' && t('form.success')}
-            {status === 'failed' && t('form.failed')}
-            {status === 'not-configured' && t('form.notConfigured')}
-            {status === 'not-activated' && t('form.notActivated')}
+            {status === 'success' ? t('form.success') : t('form.failed')}
           </Text>
         </Box>
       )}

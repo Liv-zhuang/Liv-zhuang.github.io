@@ -26,6 +26,11 @@ const SCORE_MAX_NAME = 16
 const SCORE_MAX_VALUE = 1000000
 const SCORE_RATE_TTL = 5 // 秒：同一 IP 5 秒只能提交一次
 
+// ── 公开的访问量读数（给页脚用，只返回两个整数）─────────────
+const VISITS_CACHE_KEY = 'cache:visits:v1'
+const VISITS_CACHE_TTL = 60 // 秒：60 秒内复用上次算好的结果，避免每次访问都扫 KV
+const VISITS_CACHE_BACKUP_TTL = 600
+
 function json(data, status = 200) {
   return new Response(JSON.stringify(data), {
     status,
@@ -173,6 +178,52 @@ async function handleScoresPost(request, env) {
   return json({ ok: true })
 }
 
+// 扫 log: 前缀算出 PV（日志条数）与 UV（去重后的访客 IP 哈希数）
+async function computeVisits(env) {
+  let pv = 0
+  const ips = new Set()
+  let cursor
+  try {
+    do {
+      const res = await env.KV.list({ prefix: 'log:', limit: 1000, cursor })
+      for (const key of res.keys) {
+        pv += 1
+        const meta = key.metadata || {}
+        if (meta.ip) ips.add(sha(meta.ip))
+      }
+      cursor = res.list_complete ? undefined : res.cursor
+    } while (cursor)
+  } catch (e) {
+    /* KV 未绑定等情况：返回 0 */
+  }
+  return { pv, uv: ips.size }
+}
+
+// 公开、只读、只暴露两个整数，不含任何 IP / UA / 来源信息
+async function handleVisits(request, env) {
+  try {
+    const raw = await env.KV.get(VISITS_CACHE_KEY)
+    if (raw) {
+      const cached = JSON.parse(raw)
+      if (cached && typeof cached.pv === 'number' && Date.now() - cached.at < VISITS_CACHE_TTL * 1000) {
+        return json({ ok: true, pv: cached.pv, uv: cached.uv, cached: true })
+      }
+    }
+  } catch (e) {
+    /* 缓存读失败就重新算 */
+  }
+
+  const { pv, uv } = await computeVisits(env)
+  try {
+    await env.KV.put(VISITS_CACHE_KEY, JSON.stringify({ pv, uv, at: Date.now() }), {
+      expirationTtl: VISITS_CACHE_BACKUP_TTL,
+    })
+  } catch (e) {
+    /* 写缓存失败不影响返回 */
+  }
+  return json({ ok: true, pv, uv, cached: false })
+}
+
 
 function sha(input) {
   let h = 2166136261
@@ -316,6 +367,9 @@ async function handleRequest(request) {
   }
   if (url.pathname === '/scores' && request.method === 'POST') {
     return handleScoresPost(request, env)
+  }
+  if (url.pathname === '/api/visits' && request.method === 'GET') {
+    return handleVisits(request, env)
   }
   return new Response('not found', { status: 404, headers: CORS })
 }

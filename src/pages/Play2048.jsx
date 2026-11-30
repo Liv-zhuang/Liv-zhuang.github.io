@@ -49,12 +49,16 @@ function tileColor(value) {
   return { bg: TILE_COLORS[index], ink: index <= 4 ? '#241c14' : '#fdf8f0' }
 }
 
-function tileFont(value) {
+// 字号自适应：按格子的宽度（cqw = 容器宽度的百分比）来定，
+// 位数越少字越大，位数越多字越小，永远贴合方块。
+function tileFontSize(value) {
   const len = String(value).length
-  if (len >= 5) return ['15px', '19px']
-  if (len === 4) return ['18px', '23px']
-  if (len === 3) return ['22px', '28px']
-  return ['27px', '34px']
+  if (len <= 1) return '76cqw'
+  if (len === 2) return '58cqw'
+  if (len === 3) return '43cqw'
+  if (len === 4) return '32cqw'
+  if (len === 5) return '25cqw'
+  return '21cqw'
 }
 
 function readLocal(key, fallback = '') {
@@ -380,6 +384,7 @@ export default function Play2048() {
                         border="1px solid"
                         borderColor={G.cellBorder}
                         borderRadius="9px"
+                        sx={{ containerType: 'inline-size' }}
                       >
                         {value ? (
                           <Flex
@@ -392,7 +397,8 @@ export default function Play2048() {
                             borderRadius="9px"
                             fontFamily="mono"
                             fontWeight={900}
-                            fontSize={tileFont(value)}
+                            letterSpacing="-0.04em"
+                            fontSize={tileFontSize(value)}
                             lineHeight="1"
                             userSelect="none"
                             sx={{

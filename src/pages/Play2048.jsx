@@ -51,10 +51,10 @@ function tileColor(value) {
 
 function tileFont(value) {
   const len = String(value).length
-  if (len >= 5) return ['12px', '15px']
-  if (len === 4) return ['14px', '18px']
-  if (len === 3) return ['17px', '22px']
-  return ['21px', '27px']
+  if (len >= 5) return ['15px', '19px']
+  if (len === 4) return ['18px', '23px']
+  if (len === 3) return ['22px', '28px']
+  return ['27px', '34px']
 }
 
 function readLocal(key, fallback = '') {

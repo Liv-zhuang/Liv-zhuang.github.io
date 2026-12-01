@@ -82,8 +82,13 @@
 <script>
   const $ = (id) => document.getElementById(id);
   const store = JSON.parse(localStorage.getItem('lv-stats') || '{}');
-  if (store.url) $('url').value = store.url;
-  if (store.token) $('token').value = store.token;
+  // 只在输入框为空时才用 localStorage 里的旧值，
+  // 避免“文件里已预填新口令、却被浏览器里的旧口令覆盖”的问题
+  if (store.url && !$('url').value.trim()) $('url').value = store.url;
+  if (store.token && !$('token').value.trim()) $('token').value = store.token;
+  if (store.token && $('token').value.trim() && store.token !== $('token').value.trim()) {
+    localStorage.removeItem('lv-stats'); // 清掉过期口令缓存
+  }
 
   const fmt = (ts) => { const d = new Date(ts); const p = (x) => String(x).padStart(2, '0'); return `${d.getFullYear()}-${p(d.getMonth()+1)}-${p(d.getDate())} ${p(d.getHours())}:${p(d.getMinutes())}`; };
   const countryName = (c) => ({ CN: '中国', US: '美国', HK: '香港', TW: '台湾', JP: '日本', SG: '新加坡', DE: '德国', GB: '英国', KR: '韩国', IN: '印度', RU: '俄罗斯', CA: '加拿大', AU: '澳大利亚', FR: '法国' }[c] || c || '未知');
@@ -136,7 +141,7 @@
 
   $('load').addEventListener('click', load);
   document.addEventListener('keydown', (e) => { if (e.key === 'Enter') load(); });
-  if (store.url && store.token) load();
+  if (url.value.trim() && token.value.trim()) load();
 </script>
 </body>
 </html>

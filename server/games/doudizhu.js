@@ -410,6 +410,29 @@ export function botAction(room, state, seat) {
   const hasRocket = () => hand.some((c) => c.rank === 17) && hand.some((c) => c.rank === 16)
 
   const last = state.lastPlay && state.lastPlay.seat !== seat ? state.lastPlay : null
+  const level = room.difficulty || 'normal'
+
+  // 普通/困难：能一把走完就直接走完（这是最明显的棋力差距）
+  if (level !== 'easy') {
+    const whole = classify(hand)
+    if (whole && (!last || beats(whole, last))) return { cards: hand.map((c) => c.id) }
+  }
+
+  // 困难：农民不压自己的队友（队友正领先时让过）
+  if (level === 'hard' && state.landlord != null && seat !== state.landlord && last) {
+    const isTeammate = last.seat !== state.landlord && last.seat !== seat
+    if (isTeammate) return { pass: true }
+  }
+
+  // 困难：下家只剩 1 张时，用最大的牌去顶他（单张局面）
+  if (level === 'hard' && last && last.type === 'single') {
+    const nextSeat = (seat + 1) % 3
+    if (state.hands[nextSeat] && state.hands[nextSeat].length === 1) {
+      const biggest = hand[hand.length - 1]
+      if (biggest && biggest.rank > last.rank) return { cards: [biggest.id] }
+    }
+  }
+
   // 领出：出最小的单张（保守，不会拆大牌）
   if (!last) return { cards: [hand[0].id] }
 

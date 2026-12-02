@@ -1,4 +1,4 @@
-// 房间服务端：HTTP + Socket.IO
+﻿// 房间服务端：HTTP + Socket.IO
 // 原则：发牌 / 牌型 / 胜负 / 积分全部在这里算，前端只负责展示。
 // 观战视角会走 publicState 脱敏，未亮的手牌一律不下发。
 
@@ -66,6 +66,8 @@ function snapshot(room, viewer) {
       online: s.online,
       isHost: s.playerId && s.playerId === room.hostId,
     })),
+    // AI 难度（简单 / 普通 / 困难），房主可改
+    difficulty: room.difficulty || 'normal',
     spectators: room.spectators.map((s) => ({ name: s.name, online: s.online })),
     chat: room.chat.slice(-40),
     state: room.state ? game.publicState(room, room.state, viewer) : null,
@@ -176,8 +178,48 @@ io.on('connection', (socket) => {
     pushRoom(res.room)
   })
 
-  socket.on('game:start', (_, ack) => {
+  // ── 房主手动加 / 踢 AI，以及切换 AI 难度 ──────────────
+  const canEditSeats = (room) => !room.state || room.state.phase === 'over' || room.phase === 'waiting'
+
+  socket.on('room:add-bot', (_, ack) => {
     const room = manager.get(socket.data.roomCode)
+    if (!room) return ack && ack({ ok: false, error: 'no-room' })
+    if (socket.data.playerId !== room.hostId) return ack && ack({ ok: false, error: 'not-host' })
+    if (!canEditSeats(room)) return ack && ack({ ok: false, error: 'game-running' })
+    const seat = room.seats.find((s) => !s.playerId && !s.isBot)
+    if (!seat) return ack && ack({ ok: false, error: 'no-free-seat' })
+    seat.isBot = true
+    seat.online = true
+    seat.name = seat.name || `AI-${seat.index + 1}`
+    ack && ack({ ok: true, seat: seat.index })
+    afterChange(room)
+  })
+
+  socket.on('room:remove-bot', (payload, ack) => {
+    const room = manager.get(socket.data.roomCode)
+    if (!room) return ack && ack({ ok: false, error: 'no-room' })
+    if (socket.data.playerId !== room.hostId) return ack && ack({ ok: false, error: 'not-host' })
+    if (!canEditSeats(room)) return ack && ack({ ok: false, error: 'game-running' })
+    const seat = room.seats[payload && payload.seat]
+    if (!seat || !seat.isBot) return ack && ack({ ok: false, error: 'not-a-bot' })
+    seat.isBot = false
+    seat.name = null
+    seat.online = false
+    ack && ack({ ok: true })
+    afterChange(room)
+  })
+
+  socket.on('room:set-difficulty', (payload, ack) => {
+    const room = manager.get(socket.data.roomCode)
+    if (!room) return ack && ack({ ok: false, error: 'no-room' })
+    if (socket.data.playerId !== room.hostId) return ack && ack({ ok: false, error: 'not-host' })
+    const level = payload && payload.level
+    if (!['easy', 'normal', 'hard'].includes(level)) return ack && ack({ ok: false, error: 'bad-level' })
+    room.difficulty = level
+    ack && ack({ ok: true, level })
+    afterChange(room)
+  })
+  socket.on('game:start', (_, ack) => {    const room = manager.get(socket.data.roomCode)
     if (!room) return ack && ack({ ok: false, error: 'no-room' })
     if (socket.data.playerId !== room.hostId) return ack && ack({ ok: false, error: 'not-host' })
     if (room.phase === 'playing') return ack && ack({ ok: false, error: 'already-playing' })

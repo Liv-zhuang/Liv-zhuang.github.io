@@ -1,4 +1,4 @@
-<!doctype html>
+﻿<!doctype html>
 <html lang="zh-CN">
 <head>
 <meta charset="utf-8" />
@@ -30,8 +30,22 @@
     <span class="dz-chip accent" id="phase-chip">等待开局</span>
     <span class="grow" style="flex:1"></span>
     <div class="dz-scores" id="scoreboard"></div>
+  </div>
+
+  <!-- 控制条：AI 难度 / 加 AI / 结算 / 离开 -->
+  <div class="dz-controls">
+    <button class="ghost" id="btn-add-bot" title="加一个 AI 到空位">＋ 加 AI</button>
+    <label class="dz-diff" title="AI 难度（房主可改）">
+      AI 难度
+      <select id="difficulty">
+        <option value="easy">简单</option>
+        <option value="normal">普通</option>
+        <option value="hard">困难</option>
+      </select>
+    </label>
+    <span class="grow" style="flex:1"></span>
     <button class="gold" id="btn-settle" title="需要房间内所有真人玩家同意">结算</button>
-    <button class="ghost" id="leave" style="padding:4px 9px;font-size:11px">离开</button>
+    <button class="ghost" id="leave">离开房间</button>
   </div>
 
   <div id="banner" class="notice" style="display:none"></div>

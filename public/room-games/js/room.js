@@ -1,4 +1,4 @@
-// 房间页：把服务端下发的状态渲染成"牌桌"。
+﻿// 房间页：把服务端下发的状态渲染成"牌桌"。
 // 手牌可见性完全由服务端控制（别人的 hand 是 null），这里只负责显示。
 (function () {
   const $ = (id) => document.getElementById(id)
@@ -107,10 +107,12 @@
     const drawSeat = (side, idx) => {
       const seat = snap.seats[idx] || {}
       const s = st && st.seats ? st.seats[idx] : null
+      const canEdit = snap.viewer && snap.viewer.role === 'host' && (!st || st.phase === 'over' || snap.phase === 'waiting')
       $(`nm-${side}`).innerHTML = `<span class="txt">${esc(seat.name || (seat.occupied ? '玩家' : '空位'))}</span>` +
         (seat.isHost ? '<span class="dz-tag landlord">房主</span>' : '') +
         (seat.isBot ? '<span class="dz-tag bot">托管</span>' : '') +
-        (st && st.landlord === idx ? '<span class="dz-tag landlord">地主</span>' : '')
+        (st && st.landlord === idx ? '<span class="dz-tag landlord">地主</span>' : '') +
+        (seat.isBot && canEdit ? `<button class="dz-kick" data-seat="${idx}" title="移除这个 AI">×</button>` : '')
       const av = $(`av-${side}`)
       av.textContent = (seat.name || '?').slice(0, 2)
       $(`seat-${side}`).classList.toggle('is-landlord', st && st.landlord === idx)
@@ -180,6 +182,13 @@
     const settle = snap.settle || { votes: 0, needed: 1 }
     $('btn-settle').textContent = settle.votes > 0 ? `结算 ${settle.votes}/${settle.needed}` : '结算'
     $('btn-settle').disabled = Boolean(isSpectator)
+
+    // AI 难度 / 加 AI（房主可用）
+    const isHost2 = snap.viewer && snap.viewer.role === 'host'
+    const editable = !st || st.phase === 'over' || snap.phase === 'waiting'
+    $('difficulty').value = snap.difficulty || 'normal'
+    $('difficulty').disabled = !isHost2
+    $('btn-add-bot').style.display = isHost2 && editable ? '' : 'none'
 
     // 逐局战绩
     renderHistory(match, names, map)
@@ -386,6 +395,23 @@
   })
   $('leave').addEventListener('click', () => { Net.send('room:leave', {}); location.href = 'index.html' })
   $('btn-sort').addEventListener('click', () => { sortDesc = !sortDesc; render() })
+
+  // 加 / 踢 AI、切换难度（服务端会校验只有房主能操作）
+  $('btn-add-bot').addEventListener('click', async () => {
+    const res = await Net.emit('room:add-bot', {})
+    if (!res.ok) banner({ 'no-free-seat': '没有空位了', 'game-running': '对局中不能加 AI', 'not-host': '只有房主能加 AI' }[res.error] || '加 AI 失败：' + res.error)
+    else banner('')
+  })
+  document.addEventListener('click', async (e) => {
+    const btn = e.target.closest && e.target.closest('.dz-kick')
+    if (!btn) return
+    const res = await Net.emit('room:remove-bot', { seat: Number(btn.dataset.seat) })
+    if (!res.ok) banner('移除失败：' + res.error); else banner('')
+  })
+  $('difficulty').addEventListener('change', async (e) => {
+    const res = await Net.emit('room:set-difficulty', { level: e.target.value })
+    if (!res.ok) banner('只有房主能改难度')
+  })
   $('btn-settle').addEventListener('click', async () => {
     try {
       const res = await Net.emit('match:vote-settle', {})

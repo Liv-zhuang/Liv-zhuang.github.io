@@ -31,7 +31,7 @@
   function cardEl(c, idx, cls) {
     if (!c) return '<div class="dz-card" style="opacity:.25"></div>'
     const cls2 = ['dz-card', isRed(c) ? 'red' : '', c.suit === 'joker' ? 'joker' : '', cls || ''].join(' ')
-    return `<div class="${cls2}" data-i="${idx}">
+    return `<div class="${cls2}" data-id="${esc(c.id)}">
       <span class="r">${esc(c.label)}</span><span class="s">${c.suit === 'joker' ? '★' : esc(c.suit)}</span></div>`
   }
 
@@ -165,11 +165,11 @@
       const dir = sortDesc ? -1 : 1
       const sorted = myHand.map((c, i) => ({ c, i })).filter((x) => x.c)
         .sort((a, b) => dir * ((RANK_ORDER[a.c.label] || 0) - (RANK_ORDER[b.c.label] || 0)))
-      $('hand').innerHTML = sorted.map(({ c, i }) => cardEl(c, i, picked.has(i) ? 'picked' : '')).join('')
-      $('hand').querySelectorAll('.dz-card[data-i]').forEach((el) => {
+      $('hand').innerHTML = sorted.map(({ c }) => cardEl(c, 0, picked.has(c.id) ? 'picked' : '')).join('')
+      $('hand').querySelectorAll('.dz-card[data-id]').forEach((el) => {
         el.addEventListener('click', () => {
-          const i = Number(el.dataset.i)
-          picked.has(i) ? picked.delete(i) : picked.add(i)
+          const id = el.dataset.id
+          picked.has(id) ? picked.delete(id) : picked.add(id)
           render()
         })
       })
@@ -361,7 +361,12 @@
     const socket = Net.socket
     socket.on('room:update', (data) => {
       snap = data
-      picked.clear()
+      // 只保留"还在自己手上"的选中牌，别因为别人出牌就把选择全清掉
+      const st = data && data.state
+      const seat = st ? st.seats[st.mySeat] : null
+      const alive = new Set((seat && seat.hand ? seat.hand : []).filter(Boolean).map((c) => c.id))
+      if (alive.size) picked = new Set([...picked].filter((id) => alive.has(id)))
+      else picked.clear()
       render()
     })
     socket.on('chat:new', (m) => {

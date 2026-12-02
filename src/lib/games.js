@@ -2,6 +2,10 @@
 // 加游戏只改这个文件：加一条 { id, name, desc, status }；
 // 做完后把 status 从 'soon' 改成 'live' 并补上 href。
 // 诚实原则：status !== 'live' 的一律不可进，界面显示"即将上线"。
+//
+// 两类入口：
+//   - 站内小游戏（2048 / 扫雷 / 数独）：href 是 hash 路由
+//   - 房间联机牌类（斗地主等）：href 指向 /room-games/ 静态页，右边显示"房间联机"
 
 import { HASH_MINES, HASH_PLAY, HASH_SUDOKU } from './route'
 
@@ -41,6 +45,51 @@ export const GAMES = [
     href: HASH_SUDOKU,
     board: 'sudoku',
     art: 'sudoku',
+  },
+  {
+    id: 'doudizhu',
+    name: { zh: '斗地主', en: 'Dou Dizhu' },
+    desc: {
+      zh: '3 人房间游戏：叫地主、炸弹翻倍、积分结算。支持密码房间和观战。',
+      en: '3-player room game: bid for landlord, bombs double the stake. Password rooms and spectators supported.',
+    },
+    status: 'live',
+    href: '/room-games/index.html?game=doudizhu',
+    foot: 'room',
+    art: 'doudizhu',
+  },
+  {
+    id: 'guandan',
+    name: { zh: '掼蛋', en: 'Guandan' },
+    desc: {
+      zh: '4 人两副牌、两两搭档，进贡还贡、级牌升级。',
+      en: 'Four players, two decks, fixed partners, tribute and level-up rules.',
+    },
+    status: 'soon',
+    foot: 'room',
+    art: 'guandan',
+  },
+  {
+    id: 'holdem',
+    name: { zh: '德州扑克', en: "Texas Hold'em" },
+    desc: {
+      zh: '2~10 人，盲注与翻牌、转牌、河牌。全部是虚拟娱乐筹码。',
+      en: '2–10 players with blinds, flop, turn and river. Virtual chips only.',
+    },
+    status: 'soon',
+    foot: 'room',
+    art: 'holdem',
+  },
+  {
+    id: 'mahjong',
+    name: { zh: '红中麻将', en: 'Red-Center Mahjong' },
+    desc: {
+      zh: '红中当癞子，可吃碰杠胡，按番型结算积分。',
+      en: 'Red center as a wildcard, with chi/pon/kong and fan-based scoring.',
+    },
+    status: 'soon',
+    foot: 'room',
+    art: 'mahjong',
   },
 ]
 

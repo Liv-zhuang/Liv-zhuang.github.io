@@ -50,6 +50,7 @@ export default function GamesPage() {
   }
 
   const recordFor = (game) => {
+    if (!game.board) return { label: '', value: '' }
     const metric = (BOARDS[game.board] || BOARDS['2048']).metric
     const value = records[game.board]
     return {
@@ -64,6 +65,7 @@ export default function GamesPage() {
     soonFoot: t('games.soonFoot'),
     enter: t('games.enter'),
     soonGo: t('games.soonGo'),
+    roomFoot: t('games.roomFoot'),
   }
 
   return (

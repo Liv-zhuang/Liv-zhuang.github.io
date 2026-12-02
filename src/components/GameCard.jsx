@@ -11,6 +11,83 @@ const ART = {
       </text>
     </svg>
   ),
+  // 斗地主：三张扇形牌（一大一小王 + A）
+  doudizhu: (
+    <svg viewBox="0 0 132 80" aria-hidden="true" focusable="false">
+      <g>
+        <g transform="rotate(-12 52 40)">
+          <rect x="38" y="17" width="28" height="42" rx="5" fill="#f6ead2" />
+          <text x="52" y="34" textAnchor="middle" className="gp-art__num" fill="#241c14">A</text>
+          <text x="52" y="50" textAnchor="middle" fontSize="12" fill="#c74a4f">♥</text>
+        </g>
+        <g transform="rotate(0 66 40)">
+          <rect x="52" y="15" width="28" height="42" rx="5" fill="#f8dca8" />
+          <text x="66" y="32" textAnchor="middle" className="gp-art__num" fill="#241c14">3</text>
+          <text x="66" y="48" textAnchor="middle" fontSize="12" fill="#241c14">♠</text>
+        </g>
+        <g transform="rotate(12 80 40)">
+          <rect x="66" y="17" width="28" height="42" rx="5" fill="#f7c078" />
+          <text x="80" y="34" textAnchor="middle" className="gp-art__num" fill="#241c14">大王</text>
+          <text x="80" y="50" textAnchor="middle" fontSize="12" fill="#c74a4f">★</text>
+        </g>
+      </g>
+    </svg>
+  ),
+  // 掼蛋：两副牌叠在一起（四张扇形）
+  guandan: (
+    <svg viewBox="0 0 132 80" aria-hidden="true" focusable="false">
+      <g>
+        <g transform="rotate(-16 56 40)">
+          <rect x="40" y="18" width="24" height="38" rx="4" fill="#a04abf" opacity="0.75" />
+        </g>
+        <g transform="rotate(-6 62 40)">
+          <rect x="48" y="16" width="24" height="38" rx="4" fill="#7250d4" opacity="0.85" />
+        </g>
+        <g transform="rotate(4 70 40)">
+          <rect x="56" y="16" width="24" height="38" rx="4" fill="#f6ead2" />
+          <text x="68" y="34" textAnchor="middle" className="gp-art__num" fill="#241c14">2</text>
+          <text x="68" y="47" textAnchor="middle" fontSize="11" fill="#241c14">♣</text>
+        </g>
+        <g transform="rotate(14 78 40)">
+          <rect x="64" y="18" width="24" height="38" rx="4" fill="#f8dca8" />
+          <text x="76" y="36" textAnchor="middle" className="gp-art__num" fill="#241c14">K</text>
+          <text x="76" y="49" textAnchor="middle" fontSize="11" fill="#c74a4f">♦</text>
+        </g>
+      </g>
+    </svg>
+  ),
+  // 德州：两张底牌（牌背）+ 三枚筹码
+  holdem: (
+    <svg viewBox="0 0 132 80" aria-hidden="true" focusable="false">
+      <g>
+        <rect x="34" y="18" width="26" height="38" rx="5" fill="#2a2340" stroke="rgba(255,255,255,0.22)" />
+        <rect x="38" y="22" width="18" height="30" rx="3" fill="none" stroke="rgba(255,255,255,0.12)" />
+        <rect x="52" y="14" width="26" height="38" rx="5" fill="#2a2340" stroke="rgba(255,255,255,0.22)" />
+        <rect x="56" y="18" width="18" height="30" rx="3" fill="none" stroke="rgba(255,255,255,0.12)" />
+        <g transform="translate(92 44)">
+          <ellipse cx="0" cy="0" rx="14" ry="6" fill="#e4744a" />
+          <ellipse cx="0" cy="-5" rx="14" ry="6" fill="#f08a5e" />
+          <ellipse cx="0" cy="-10" rx="14" ry="6" fill="#f0c07a" />
+        </g>
+        <g transform="translate(76 58)">
+          <ellipse cx="0" cy="0" rx="11" ry="5" fill="#2f6f8f" />
+          <ellipse cx="0" cy="-4" rx="11" ry="5" fill="#3f8fb0" />
+        </g>
+      </g>
+    </svg>
+  ),
+  // 麻将：一张立着的牌，牌面是红中
+  mahjong: (
+    <svg viewBox="0 0 132 80" aria-hidden="true" focusable="false">
+      <g>
+        <rect x="44" y="10" width="34" height="52" rx="6" fill="#f2ead9" />
+        <rect x="44" y="52" width="34" height="10" rx="5" fill="#d8cdb4" />
+        <rect x="48" y="14" width="26" height="34" rx="4" fill="#fbf7ee" />
+        <text x="61" y="41" textAnchor="middle" fontSize="24" fontWeight="800" fill="#c74a4f">中</text>
+        <rect x="82" y="26" width="18" height="36" rx="4" fill="#f2ead9" opacity="0.45" />
+      </g>
+    </svg>
+  ),
   minesweeper: (
     <svg viewBox="0 0 132 80" aria-hidden="true" focusable="false">
       <g stroke="rgba(255,255,255,0.16)" strokeWidth="1">
@@ -75,9 +152,13 @@ export default function GameCard({ game, lang, labels, record, onSoon }) {
       </div>
       <div className="gp-foot">
         {live ? (
-          <span>
-            {record.label} <b>{record.value}</b>
-          </span>
+          game.foot === 'room' ? (
+            <span>{labels.roomFoot}</span>
+          ) : (
+            <span>
+              {record.label} <b>{record.value}</b>
+            </span>
+          )
         ) : (
           <span>{labels.soonFoot}</span>
         )}

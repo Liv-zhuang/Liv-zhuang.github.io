@@ -328,8 +328,10 @@ src/
 - 路由：`route.js` 加了 `HASH_GAMES = '#/games'`、`parseRoute` 加了 `games` 分支，`App.jsx` 渲染 `GamesPage`。
 - 页面：`src/pages/GamesPage.jsx` + `src/components/GameCard.jsx` + `src/games.css`（类名统一 `gp-` 前缀，避免和 Chakra 冲突）。
 - **游戏清单只改 `src/lib/games.js`**：加一条 `{ id, name, desc, status }`；做完把 `status: 'soon'` 改成 `'live'` 并补 `href`。广场布局会自适应，不用改页面。
-- 当前清单：**2048 / 扫雷 / 数独，三个都是 live**，外加一张「想玩别的？」邀请卡。
+- 当前清单：**2048 / 扫雷 / 数独（站内可玩） + 斗地主（房间联机可玩） + 掼蛋 / 德州扑克 / 红中麻将（即将上线）**，外加一张「想玩别的？」邀请卡。
   ⚠️ **用户明确不要五子棋**，别再加回来。
+- 两类入口：站内小游戏 `href` 是 hash 路由；牌类 `href` 指向 **`/room-games/index.html?game=<id>`**，
+  卡片右下显示「房间联机」。牌类游戏的服务端在仓库 `server/`（Node + Socket.IO），见 `server/README.md`。
 - 路由：`#/games` 广场、`#/mines` 扫雷、`#/sudoku` 数独、`#/play` 2048（都在 `route.js` 的 `parseRoute` 里）。
 - **扫雷**：`src/lib/minesweeper.js`（纯逻辑）+ `src/pages/Minesweeper.jsx`。9×9/10 雷，首点及周围安全，左键翻格、右键插旗，手机先点「标记」再点格子；有计时与最快纪录（`livmines.best`）。
 - **数独**：`src/lib/sudoku.js`（纯逻辑）+ `src/pages/Sudoku.jsx`。题库只存一份**已验证的基准题**，运行时做等价变换（数字重映射 + 宫带内行列互换），所以每盘不同且解一定正确；带冲突高亮、「检查」「提示一格」、键盘 1-9/方向键/退格、计时与最快纪录（`livsudoku.best`）。

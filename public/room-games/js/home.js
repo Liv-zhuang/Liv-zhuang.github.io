@@ -10,6 +10,12 @@
 
   let currentGame = 'doudizhu'
 
+  // 从游戏广场点进来时带 ?game=xxx，可以直接选好
+  try {
+    const wanted = new URLSearchParams(location.search).get('game')
+    if (wanted && GAMES.some((g) => g.id === wanted && g.ready)) currentGame = wanted
+  } catch (e) {}
+
   const $ = (id) => document.getElementById(id)
   const nickEl = $('nick')
   const passEl = $('pass')
@@ -37,9 +43,10 @@
         el.style.borderColor = 'var(--accent)'
       })
     })
-    // 默认高亮第一个可玩的
-    const first = document.querySelector('.game:not([disabled])')
-    if (first) first.style.borderColor = 'var(--accent)'
+    // 高亮当前选中的游戏
+    document.querySelectorAll('.game').forEach((x) => {
+      if (x.dataset.id === currentGame) x.style.borderColor = 'var(--accent)'
+    })
   }
 
   function saveNick() {

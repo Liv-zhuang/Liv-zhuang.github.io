@@ -72,7 +72,7 @@ export default function GamesPage() {
         <div className="gp-wrap">
           <section className={`gp-win${maximized ? ' is-max' : ''}`} aria-labelledby="gp-title" ref={shellRef}>
             <div className="gp-win__bar">
-              <WindowLights parentHref={HASH_HOME} />
+              <WindowLights parentHref={HASH_HOME} minimizeShrinks />
 
               <h1 className="gp-title" id="gp-title">
                 {t('games.title')}

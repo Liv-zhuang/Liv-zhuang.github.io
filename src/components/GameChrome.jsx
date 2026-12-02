@@ -9,10 +9,10 @@ import { MAXIMIZED_SX, useBodyScrollLock, useGameViewport, useWindowActions } fr
 //   黄 = 最小化到后台（回上一级，但保留窗口形态）
 //   绿 = 页面全屏 ⇄ 还原（铺满浏览器可视区，不是系统全屏）
 // 视觉上是 9px 的小圆点，点击区用 padding 放大，避免难点中。
-export function WindowLights({ parentHref = HASH_GAMES }) {
+export function WindowLights({ parentHref = HASH_GAMES, minimizeShrinks = false }) {
   const { t } = useTranslation()
   const { maximized, toggle } = useGameViewport()
-  const { close, minimize } = useWindowActions(parentHref)
+  const { close, minimize } = useWindowActions(parentHref, { minimizeShrinks })
 
   const hit = {
     p: '5px',
@@ -36,7 +36,14 @@ export function WindowLights({ parentHref = HASH_GAMES }) {
       >
         <Box w="9px" h="9px" borderRadius="full" bg="#e35d6a" display="block" />
       </Box>
-      <Box as="button" type="button" onClick={minimize} aria-label={t('common.minimize')} title={t('common.minimize')} {...hit}>
+      <Box
+        as="button"
+        type="button"
+        onClick={minimize}
+        aria-label={minimizeShrinks && maximized ? t('common.shrinkToHall') : t('common.minimize')}
+        title={minimizeShrinks && maximized ? t('common.shrinkToHall') : t('common.minimize')}
+        {...hit}
+      >
         <Box w="9px" h="9px" borderRadius="full" bg="#e8b45a" display="block" />
       </Box>
       <Box

@@ -61,8 +61,9 @@ export function useGameViewport() {
 // 窗口上三个按钮的语义（像桌面窗口）：
 //   红 = 关闭：放大状态下先还原窗口并留在本页；普通状态下真正关掉（回上一级）
 //   黄 = 最小化到后台：直接回上一级，但**保留窗口形态**（下次进来还是原来的大小/全屏）
+//        例外：游戏广场没有"更上一级的游戏"，所以它的黄点是「缩回大厅窗口」（minimizeShrinks）
 //   绿 = 页面全屏 ⇄ 还原
-export function useWindowActions(parentHref) {
+export function useWindowActions(parentHref, { minimizeShrinks = false } = {}) {
   const { maximized, exit } = useGameViewport()
 
   const go = useCallback((href) => {
@@ -79,8 +80,13 @@ export function useWindowActions(parentHref) {
   }, [maximized, exit, go, parentHref])
 
   const minimize = useCallback(() => {
+    // 广场上：放大时只是缩回"游戏大厅"窗口，不跳页
+    if (minimizeShrinks && maximized) {
+      exit()
+      return
+    }
     go(parentHref)
-  }, [go, parentHref])
+  }, [minimizeShrinks, maximized, exit, go, parentHref])
 
   return { maximized, close, minimize }
 }

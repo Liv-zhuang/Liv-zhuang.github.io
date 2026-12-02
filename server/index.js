@@ -172,7 +172,7 @@ io.on('connection', (socket) => {
       code: res.room.code,
       playerId,
       seatIndex: res.seatIndex,
-      role: res.role,
+      role: res.room.hostId === playerId ? 'host' : res.role,
       playerName: payload.name,
     })
     pushRoom(res.room)
@@ -310,10 +310,8 @@ io.on('connection', (socket) => {
     manager.leave(room, socket.data.playerId)
     socket.leave(`room:${room.code}`)
     socket.data.roomCode = null
+    // 不立刻销毁：最后一个离开也保留房间，方便用原房间号回来（30 分钟空闲才回收）
     pushRoom(room)
-    if (room.seats.every((s) => !s.playerId) && room.spectators.length === 0) {
-      manager.destroy(room.code)
-    }
   })
 
   socket.on('disconnect', () => {

@@ -1,4 +1,4 @@
-// 房间管理：通用底座，和具体游戏解耦。
+﻿// 房间管理：通用底座，和具体游戏解耦。
 // 一个房间 = 房号 + 可选密码 + 玩家席 + 观战席 + 弹幕 + 游戏状态。
 // 游戏逻辑由 games/<id>.js 提供（发牌、校验、结算、脱敏），这里只管"房间"这一层。
 
@@ -127,6 +127,7 @@ export class RoomManager {
     // 断线重连：同一个人回来了
     const existingSeat = room.seats.find((s) => s.playerId === playerId)
     if (existingSeat) {
+      if (!room.hostId) room.hostId = playerId
       existingSeat.online = true
       existingSeat.isBot = false
       existingSeat.name = cleanNick
@@ -143,6 +144,8 @@ export class RoomManager {
     // 还有空位、且对局没在打 → 坐玩家位
     const freeSeat = room.phase === 'waiting' ? room.seats.find((s) => !s.playerId) : null
     if (freeSeat) {
+      // 房主跑了（hostId 被清空）→ 第一个回来的人接管房主
+      if (!room.hostId) room.hostId = playerId
       freeSeat.playerId = playerId
       freeSeat.name = cleanNick
       freeSeat.online = true

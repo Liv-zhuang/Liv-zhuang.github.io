@@ -1,4 +1,4 @@
-// 房间页：把服务端下发的状态渲染成"牌桌"。
+﻿// 房间页：把服务端下发的状态渲染成"牌桌"。
 // 手牌可见性完全由服务端控制（别人的 hand 是 null），这里只负责显示。
 (function () {
   const $ = (id) => document.getElementById(id)
@@ -157,7 +157,8 @@
     // 我的手牌
     const meSeat = st && st.seats ? st.seats[map.me] : null
     const myHand = meSeat && meSeat.hand ? meSeat.hand : []
-    $('me-name').textContent = map.me >= 0 ? names[map.me] : '观战中'
+    const myRole = snap.viewer && snap.viewer.role
+    $('me-name').textContent = (map.me >= 0 ? names[map.me] : '观战中') + (myRole === 'host' ? '  [房主]' : myRole === 'spectator' ? '  [观战]' : '')
     if (isSpectator || map.me < 0) {
       $('hand').innerHTML = '<span style="font-size:11.5px;color:var(--muted);padding:10px 0">观战视角：所有人的手牌都不可见，只能看到牌背和张数。</span>'
     } else {

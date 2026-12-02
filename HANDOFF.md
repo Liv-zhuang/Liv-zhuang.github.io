@@ -376,3 +376,34 @@ $node = "C:\Users\Lenovo\.dsh\dsh-runtimes\dsh-primary-runtime\dependencies\node
 - **简历文件已删除**：2026-11-30 按用户要求删掉 `public/cv/`，但导航栏 / Hero 的 CV 按钮**保留**。
       所以 `force_orphan` 部署后 `gh-pages` 上也没有 `cv/resume.pdf`，点按钮会 **404**，直到重新上传该文件（恢复无需改代码）。
 - `src/index.css` 新增 `--prompt-color` 变量（theme.js 里有 `prompt` token，但 CSS 变量此前缺失）
+
+## 房间联机斗地主（已上线）
+
+- 前端：`https://liv-zhuang.github.io/room-games/`（原生 HTML/CSS/JS，非 React）
+- 后端：`https://room-games-server.onrender.com`（Render 免费实例，仓库 `server/`）
+- 入口：游戏广场 `#/games` → 斗地主卡片
+
+### 规则（全部服务端计算）
+- 发牌 → **叫地主 → 抢地主（每个抢 ×2）** → 出牌 → 结算
+- 倍数构成 `state.parts`：`[底分, 抢地主×N, 炸弹/王炸×N, 春天|反春天]`，倍数 = 各因子相乘
+- 三家零和：地主 ±2 份，农民各 ∓1 份
+- 断线 20 秒转 AI 托管；房间 30 分钟空闲销毁；观战上限 20 人
+
+### 界面（v3，参考在线斗地主）
+- 绿绒椭圆牌桌 + 底牌 + 左右两家牌背/张数 + 中央出牌区 + **动作气泡**（叫地主/抢地主/炸弹/不出）
+- 手牌**从左到右排序**，可切换 `小→大 / 大→小`；选中抬起（`z-index:5`）
+  ⚠️ 手牌容器 `overflow-x:auto` 会同时裁垂直方向，抬牌必须落在 `padding` 里，否则牌顶被切
+- 顶栏：房间号/复制/底分/**倍数+明细**/观战人数/阶段/积分板/结算按钮
+- 逐局战绩可折叠；结算需**房间内全部真人同意**（`match:vote-settle` → `match:settled`）
+- 进桌前必填昵称（`#namegate`）
+
+### 部署注意
+- ⚠️ **Render 不会自动跟随 push 部署**：改完 `server/` 要手动 Redeploy
+  （或用 API：`POST /v1/services/<id>/deploys`，id=`srv-dc7uufk9v7es73fla1pg`）
+- 前端改完照常 push 即可，GitHub Actions 自动发 Pages
+- 免费实例冷启动 ~30 秒，`net.js` 会先打 `/health` 预热
+
+### 自测
+- `server/test/smoke.mjs` 48 项（牌型/整局/观战脱敏/房间/弹幕）
+- `server/test/match.mjs` 26 项（倍数构成/逐局战绩/结算投票）
+- `server/test/drive-host.mjs` + CDP 脚本可做浏览器端联调

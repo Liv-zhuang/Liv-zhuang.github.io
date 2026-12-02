@@ -55,8 +55,8 @@ const resources = {
         note: '可选择提交 · 昵称和成绩将公开显示在联机排行榜',
       },
       common: {
-        fullscreen: '全屏',
-        exitFullscreen: '退出全屏',
+        fullscreen: '页面全屏（铺满浏览器）',
+        exitFullscreen: '还原窗口大小',
       },
       mines: {
         windowTitle: '扫雷 · 游戏大厅',
@@ -390,8 +390,8 @@ const resources = {
         note: 'Optional · nickname and time are shown publicly on the leaderboard',
       },
       common: {
-        fullscreen: 'Fullscreen',
-        exitFullscreen: 'Exit fullscreen',
+        fullscreen: 'Fill the page',
+        exitFullscreen: 'Restore window',
       },
       mines: {
         windowTitle: 'Minesweeper · Game Hall',

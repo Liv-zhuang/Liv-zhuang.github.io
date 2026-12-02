@@ -5,7 +5,7 @@ import Comments from '../components/Comments'
 import Footer from '../components/Footer'
 import GameCard from '../components/GameCard'
 import { WindowLights } from '../components/GameChrome'
-import { useFullscreen } from '../lib/fullscreen'
+import { useBodyScrollLock, useGameViewport } from '../lib/gameViewport'
 import { GAMES, LIVE_COUNT, SOON_COUNT } from '../lib/games'
 import { BOARDS, fetchScores, formatScore } from '../lib/scores'
 import { HASH_HOME } from '../lib/route'
@@ -15,7 +15,8 @@ export default function GamesPage() {
   const { t, i18n } = useTranslation()
   const lang = i18n.language === 'en' ? 'en' : 'zh'
   const shellRef = useRef(null)
-  const { isFull, toggle: toggleFullscreen } = useFullscreen(shellRef)
+  const { maximized } = useGameViewport()
+  useBodyScrollLock(maximized)
 
   // 每个榜的第一名：2048 是分数，扫雷/数独是用时。取不到就显示 ——（不写死）
   const [records, setRecords] = useState({})
@@ -69,14 +70,12 @@ export default function GamesPage() {
     <Box w="full" py={[5, 9]}>
       <Container maxW={['full', 'full', '3xl']} px={[3, 6]}>
         <div className="gp-wrap">
-          <section className="gp-win" aria-labelledby="gp-title" ref={shellRef}>
+          <section className={`gp-win${maximized ? ' is-max' : ''}`} aria-labelledby="gp-title" ref={shellRef}>
             <div className="gp-win__bar">
               <WindowLights
-                onFullscreen={toggleFullscreen}
-                isFull={isFull}
                 closeHref={HASH_HOME}
                 closeLabel={t('games.close')}
-                fullscreenLabel={isFull ? t('common.exitFullscreen') : t('common.fullscreen')}
+                fullscreenLabel={maximized ? t('common.exitFullscreen') : t('common.fullscreen')}
               />
 
               <h1 className="gp-title" id="gp-title">

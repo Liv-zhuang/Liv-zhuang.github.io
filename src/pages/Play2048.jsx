@@ -4,7 +4,7 @@ import { useTranslation } from 'react-i18next'
 import Comments from '../components/Comments'
 import Footer from '../components/Footer'
 import { WindowLights } from '../components/GameChrome'
-import { useFullscreen } from '../lib/fullscreen'
+import { MAXIMIZED_SX, useBodyScrollLock, useGameViewport } from '../lib/gameViewport'
 import { hasWon, isGameOver } from '../lib/game2048'
 import { NAME_MAX, fetchScores, postScore } from '../lib/scores'
 import { HASH_GAMES } from '../lib/route'
@@ -108,7 +108,8 @@ export default function Play2048() {
   const { t } = useTranslation()
 
   const shellRef = useRef(null)
-  const { isFull, toggle: toggleFullscreen } = useFullscreen(shellRef)
+  const { maximized } = useGameViewport()
+  useBodyScrollLock(maximized)
 
   const [tiles, setTiles] = useState(() => startTiles())
   const [ghosts, setGhosts] = useState([])
@@ -402,20 +403,30 @@ export default function Play2048() {
         {/* ── 游戏窗口 ────────────────────────────────── */}
         <Box
           ref={shellRef}
-          border="1px solid"
+          border={maximized ? 'none' : '1px solid'}
           borderColor={G.shellBorder}
-          borderRadius="14px"
-          overflow="hidden"
+          borderRadius={maximized ? 0 : '14px'}
+          overflow={maximized ? 'auto' : 'hidden'}
           bg={G.stage}
-          boxShadow="0 28px 64px -24px rgba(0,0,0,0.85)"
+          boxShadow={maximized ? 'none' : '0 28px 64px -24px rgba(0,0,0,0.85)'}
+          sx={maximized ? MAXIMIZED_SX : undefined}
         >
           {/* 标题栏 */}
-          <Flex align="center" gap={2.5} px={[3, 4]} py={2.5} bg={G.bar} borderBottom="1px solid" borderColor={G.barBorder}>
+          <Flex
+            align="center"
+            gap={2.5}
+            px={[3, 4]}
+            py={2.5}
+            bg={G.bar}
+            borderBottom="1px solid"
+            borderColor={G.barBorder}
+            position={maximized ? 'sticky' : undefined}
+            top={maximized ? 0 : undefined}
+            zIndex={maximized ? 2 : undefined}
+          >
             <WindowLights
-              onFullscreen={toggleFullscreen}
-              isFull={isFull}
               closeLabel={t('play.closeWindow')}
-              fullscreenLabel={isFull ? t('common.exitFullscreen') : t('common.fullscreen')}
+              fullscreenLabel={maximized ? t('common.exitFullscreen') : t('common.fullscreen')}
             />
 
             <Text fontFamily="mono" fontSize="xs" fontWeight={600} color={G.text} noOfLines={1}>

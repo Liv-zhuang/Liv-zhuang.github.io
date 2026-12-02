@@ -7,6 +7,22 @@
   margin: 0 auto;
 }
 
+/* 页面全屏：把窗口放大到铺满浏览器可视区（不是系统全屏） */
+.gp-win.is-max {
+  position: fixed;
+  inset: 0;
+  z-index: 1150;
+  border-radius: 0;
+  border: none;
+  overflow-y: auto;
+  overflow-x: hidden;
+}
+.gp-win.is-max .gp-win__bar {
+  position: sticky;
+  top: 0;
+  z-index: 2;
+}
+
 /* ── 窗口壳 ───────────────────────────────────────── */
 .gp-win {
   border: 1px solid rgba(255, 255, 255, 0.14);

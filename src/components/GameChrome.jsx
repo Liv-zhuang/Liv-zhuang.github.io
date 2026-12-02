@@ -1,11 +1,13 @@
 import { Box, Flex, HStack, Text } from '@chakra-ui/react'
 import { G } from '../lib/gameTheme'
 import { HASH_GAMES } from '../lib/route'
+import { MAXIMIZED_SX, useBodyScrollLock, useGameViewport } from '../lib/gameViewport'
 
 // 窗口左上角的三个"交通灯"：
-//   红 = 关闭（回游戏广场）  黄 = 装饰  绿 = 全屏
+//   红 = 关闭（回游戏广场）  黄 = 装饰  绿 = 页面全屏（铺满浏览器可视区，不是系统全屏）
 // 视觉上是 9px 的小圆点，点击区用 padding 放大，避免难点中。
-export function WindowLights({ onFullscreen, isFull, closeLabel, fullscreenLabel, closeHref = HASH_GAMES }) {
+export function WindowLights({ closeLabel, fullscreenLabel, closeHref = HASH_GAMES }) {
+  const { maximized, toggle } = useGameViewport()
   const hit = {
     p: '5px',
     lineHeight: '0',
@@ -27,10 +29,10 @@ export function WindowLights({ onFullscreen, isFull, closeLabel, fullscreenLabel
       <Box
         as="button"
         type="button"
-        onClick={onFullscreen}
+        onClick={toggle}
         aria-label={fullscreenLabel}
         title={fullscreenLabel}
-        aria-pressed={isFull}
+        aria-pressed={maximized}
         {...hit}
       >
         <Box w="9px" h="9px" borderRadius="full" bg="#5fb87a" display="block" />
@@ -40,24 +42,36 @@ export function WindowLights({ onFullscreen, isFull, closeLabel, fullscreenLabel
 }
 
 // 通用游戏窗口：标题栏（灯 + 标题 + 右侧按钮）+ 状态条 + 舞台
-export function GameShell({ title, shellRef, onFullscreen, isFull, closeLabel, fullscreenLabel, toolbar, stripLeft, stripRight, children }) {
+export function GameShell({ title, shellRef, closeLabel, fullscreenLabel, toolbar, stripLeft, stripRight, children }) {
+  const { maximized } = useGameViewport()
+  useBodyScrollLock(maximized)
+
   return (
     <Box
       ref={shellRef}
-      border="1px solid"
+      data-game-shell="1"
+      data-maximized={maximized ? '1' : '0'}
+      border={maximized ? 'none' : '1px solid'}
       borderColor={G.shellBorder}
-      borderRadius="14px"
-      overflow="hidden"
+      borderRadius={maximized ? 0 : '14px'}
+      overflow={maximized ? 'auto' : 'hidden'}
       bg={G.stage}
-      boxShadow="0 28px 64px -24px rgba(0,0,0,0.85)"
+      boxShadow={maximized ? 'none' : '0 28px 64px -24px rgba(0,0,0,0.85)'}
+      sx={maximized ? MAXIMIZED_SX : undefined}
     >
-      <Flex align="center" gap={2.5} px={[3, 4]} py={2.5} bg={G.bar} borderBottom="1px solid" borderColor={G.barBorder}>
-        <WindowLights
-          onFullscreen={onFullscreen}
-          isFull={isFull}
-          closeLabel={closeLabel}
-          fullscreenLabel={fullscreenLabel}
-        />
+      <Flex
+        align="center"
+        gap={2.5}
+        px={[3, 4]}
+        py={2.5}
+        bg={G.bar}
+        borderBottom="1px solid"
+        borderColor={G.barBorder}
+        position={maximized ? 'sticky' : undefined}
+        top={maximized ? 0 : undefined}
+        zIndex={maximized ? 2 : undefined}
+      >
+        <WindowLights closeLabel={closeLabel} fullscreenLabel={fullscreenLabel} />
 
         <Text fontFamily="mono" fontSize="xs" fontWeight={600} color={G.text} noOfLines={1}>
           {title}

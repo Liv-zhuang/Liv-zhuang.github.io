@@ -328,13 +328,21 @@ src/
 - 路由：`route.js` 加了 `HASH_GAMES = '#/games'`、`parseRoute` 加了 `games` 分支，`App.jsx` 渲染 `GamesPage`。
 - 页面：`src/pages/GamesPage.jsx` + `src/components/GameCard.jsx` + `src/games.css`（类名统一 `gp-` 前缀，避免和 Chakra 冲突）。
 - **游戏清单只改 `src/lib/games.js`**：加一条 `{ id, name, desc, status }`；做完把 `status: 'soon'` 改成 `'live'` 并补 `href`。广场布局会自适应，不用改页面。
-- 当前清单：**2048（live） / 扫雷（soon） / 数独（soon）**，外加一张「想玩别的？」邀请卡。
+- 当前清单：**2048 / 扫雷 / 数独，三个都是 live**，外加一张「想玩别的？」邀请卡。
   ⚠️ **用户明确不要五子棋**，别再加回来。
+- 路由：`#/games` 广场、`#/mines` 扫雷、`#/sudoku` 数独、`#/play` 2048（都在 `route.js` 的 `parseRoute` 里）。
+- **扫雷**：`src/lib/minesweeper.js`（纯逻辑）+ `src/pages/Minesweeper.jsx`。9×9/10 雷，首点及周围安全，左键翻格、右键插旗，手机先点「标记」再点格子；有计时与最快纪录（`livmines.best`）。
+- **数独**：`src/lib/sudoku.js`（纯逻辑）+ `src/pages/Sudoku.jsx`。题库只存一份**已验证的基准题**，运行时做等价变换（数字重映射 + 宫带内行列互换），所以每盘不同且解一定正确；带冲突高亮、「检查」「提示一格」、键盘 1-9/方向键/退格、计时与最快纪录（`livsudoku.best`）。
+- 界面壳在 `src/components/GameChrome.jsx`（`GameShell` / `WindowLights` / `GameButton` / `GameStat`），全屏能力在 `src/lib/fullscreen.js`。
+- 广场最下方有**留言板**（`Comments`，`page="games"`）；Worker 的 `COMMENT_PAGES` 已加 `games`，需要部署后才生效。
 - **诚实原则（硬约束）**：`status !== 'live'` 的卡片一律不可点，渲染成 `<button>` 并弹「还在做」提示；只有 live 卡是 `<a>` 真链接。不要给未完成的游戏造入口或假成绩。
 - 2048 卡片的「最高分」来自已有的 `fetchScores()`（取全部里最大值），**取不到显示 `—`**，不写死。
 - 配色复用 2048 那一套：已抽到 **`src/lib/gameTheme.js`**（`G` / `TILE_COLORS` / `tileColor`），2048 和广场都从这里取，改色只改这一个文件。广场窗口在明暗主题下**都保持深色**（和 2048 一致）。
-- 导航层级：首页（鱼块）→ 广场 → 2048；**2048 窗口的 × 现在回广场**（`HASH_GAMES`），广场的 × 回首页。
-- 未部署 Worker 时最高分显示 `—`，不影响广场本身。
+- 导航层级：首页（鱼块）→ 广场 → 各自游戏；**游戏窗口左上角三个圆点现在有功能**：
+  **红点 = 关闭（回广场）**、黄点 = 装饰、**绿点 = 全屏**（对整个窗口 `requestFullscreen`）。
+  标题栏右侧原来的 `×` 已删除（用户要求，避免和红点重复）。
+- 2048 页面里**「玩法 / 计分」两张常驻卡片已删除**（用户要求：内容和右上角 `?` 弹窗重复，只保留弹窗）。
+- 未部署 Worker 时最高分显示 `—`，广场留言板显示「评论区待部署」，都不假装有数据。
 
 **构建环境变化**：文档第 4 节的便携 Node 目录已被清空（只剩 `node_modules`，没有 `node.exe`）。现在用 DSH 自带 Node 直接跑 vite：
 

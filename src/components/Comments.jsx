@@ -168,6 +168,8 @@ export default function Comments({ id, page, titleKey }) {
   }
 
   // 楼层：把所有后代都挂到最顶层的那条下面（避免无限嵌套）
+  // 旧版 Worker 不返回 id（用 local- 兜底），此时先不提供「回复」，免得点了报错
+  const replySupported = items.length === 0 || items.every((c) => !String(c.id).startsWith('local-'))
   const byId = new Map(items.map((c) => [c.id, c]))
   const rootOf = (item) => {
     let cur = item
@@ -363,7 +365,7 @@ export default function Comments({ id, page, titleKey }) {
                   const replies = childrenOf(item.id)
                   return (
                     <Box key={item.id} borderTop={index === 0 ? 'none' : '1px solid'} borderColor="var(--border-color)">
-                      <CommentRow item={item} onReply={startReply} isReply={false} />
+                      <CommentRow item={item} onReply={replySupported ? startReply : null} isReply={false} />
                       {replies.length > 0 && (
                         <Box
                           pl={[6, 9]}
@@ -373,7 +375,7 @@ export default function Comments({ id, page, titleKey }) {
                           ml={[2, 3]}
                         >
                           {replies.map((child) => (
-                            <CommentRow key={child.id} item={child} onReply={startReply} isReply />
+                            <CommentRow key={child.id} item={child} onReply={replySupported ? startReply : null} isReply />
                           ))}
                         </Box>
                       )}

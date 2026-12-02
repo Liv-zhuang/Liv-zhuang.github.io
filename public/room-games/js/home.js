@@ -57,6 +57,12 @@
 
   function goRoom(code, role, playerId) {
     // 交接信息写在 sessionStorage，room.html 读它来加入房间
+    // ⚠️ 必须同时写 rg.pid：房间页优先用它，否则第二次建房会带着上一间的旧身份进去（房主丢）
+    if (playerId) {
+      try {
+        sessionStorage.setItem('rg.pid', playerId)
+      } catch (e) {}
+    }
     sessionStorage.setItem('rg.join', JSON.stringify({ code, role, playerId, game: currentGame, name: nickEl.value.trim() }))
     location.href = 'room.html?code=' + encodeURIComponent(code)
   }

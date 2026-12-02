@@ -1,4 +1,4 @@
-﻿// 房间页：把服务端下发的状态渲染成"牌桌"。
+// 房间页：把服务端下发的状态渲染成"牌桌"。
 // 手牌可见性完全由服务端控制（别人的 hand 是 null），这里只负责显示。
 (function () {
   const $ = (id) => document.getElementById(id)
@@ -337,7 +337,8 @@
       code,
       password: sessionStorage.getItem('rg.pw') || '',
       name: myName || '玩家',
-      playerId: sessionStorage.getItem('rg.pid') || joinInfo.playerId || undefined,
+      // 优先用首页刚交接过来的身份（刚建的房必须有这个，否则房主会丢）
+      playerId: joinInfo.playerId || sessionStorage.getItem('rg.pid') || undefined,
     })
     if (!res.ok) {
       banner(res.error === 'bad-password' ? '密码不对，请回游戏列表重新输入。' : res.error === 'no-room' ? '房间不存在或已关闭。' : '加入失败：' + res.error)

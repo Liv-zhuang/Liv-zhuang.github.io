@@ -334,7 +334,12 @@ src/
 - **扫雷**：`src/lib/minesweeper.js`（纯逻辑）+ `src/pages/Minesweeper.jsx`。9×9/10 雷，首点及周围安全，左键翻格、右键插旗，手机先点「标记」再点格子；有计时与最快纪录（`livmines.best`）。
 - **数独**：`src/lib/sudoku.js`（纯逻辑）+ `src/pages/Sudoku.jsx`。题库只存一份**已验证的基准题**，运行时做等价变换（数字重映射 + 宫带内行列互换），所以每盘不同且解一定正确；带冲突高亮、「检查」「提示一格」、键盘 1-9/方向键/退格、计时与最快纪录（`livsudoku.best`）。
 - 界面壳在 `src/components/GameChrome.jsx`（`GameShell` / `WindowLights` / `GameButton` / `GameStat`），全屏能力在 `src/lib/fullscreen.js`。
-- 广场最下方有**留言板**（`Comments`，`page="games"`）；Worker 的 `COMMENT_PAGES` 已加 `games`，需要部署后才生效。
+- 广场最下方有**留言板**（`Comments`，`page="games"`）；Worker 的 `COMMENT_PAGES` 已加 `games` / `mines` / `sudoku`，需要部署后才生效。
+- **每个游戏页都有排行榜 + 交流区**：2048 用自己的那块，扫雷/数独用 `src/components/GameLeaderboard.jsx`。
+- **排行榜分榜**：`/scores?board=2048|mines|sudoku`。2048 比分数（降序，1..1000000），扫雷/数独比用秒数（升序，1..86400）。
+  榜单条目 metadata 带 `board` 字段；**老数据没有 board，一律按 2048 处理**。列表返回里带 `id`（KV key），便于管理端删除。
+- 每个游戏的窗口里都有 `?` 按钮，弹出**玩法 + 计分规则**（说明清楚"什么才算成绩、怎么排序"），实现在 `GameChrome.jsx` 的 `GameRulesDialog`。
+- 管理接口现在也能删排行榜成绩：`POST /api/admin/comment`，`{token, action:'delete', id:'score:...'}`（`rename`/`edit` 只对 `comment:` 生效）。
 - **诚实原则（硬约束）**：`status !== 'live'` 的卡片一律不可点，渲染成 `<button>` 并弹「还在做」提示；只有 live 卡是 `<a>` 真链接。不要给未完成的游戏造入口或假成绩。
 - 2048 卡片的「最高分」来自已有的 `fetchScores()`（取全部里最大值），**取不到显示 `—`**，不写死。
 - 配色复用 2048 那一套：已抽到 **`src/lib/gameTheme.js`**（`G` / `TILE_COLORS` / `tileColor`），2048 和广场都从这里取，改色只改这一个文件。广场窗口在明暗主题下**都保持深色**（和 2048 一致）。

@@ -4,29 +4,35 @@ import { useTranslation } from 'react-i18next'
 import Comments from '../components/Comments'
 import Footer from '../components/Footer'
 import GameCard from '../components/GameCard'
+import { WindowLights } from '../components/GameChrome'
+import { useFullscreen } from '../lib/fullscreen'
 import { GAMES, LIVE_COUNT, SOON_COUNT } from '../lib/games'
+import { BOARDS, fetchScores, formatScore } from '../lib/scores'
 import { HASH_HOME } from '../lib/route'
-import { fetchScores } from '../lib/scores'
 import '../games.css'
-
-const LIGHT_COLORS = ['#e35d6a', '#e8b45a', '#5fb87a']
 
 export default function GamesPage() {
   const { t, i18n } = useTranslation()
   const lang = i18n.language === 'en' ? 'en' : 'zh'
+  const shellRef = useRef(null)
+  const { isFull, toggle: toggleFullscreen } = useFullscreen(shellRef)
 
-  // 2048 的最高分：从已有的排行榜接口取，取不到就显示 ——（不写死）
-  const [highScore, setHighScore] = useState('—')
+  // 每个榜的第一名：2048 是分数，扫雷/数独是用时。取不到就显示 ——（不写死）
+  const [records, setRecords] = useState({})
   const [toast, setToast] = useState('')
   const toastTimer = useRef(0)
 
   useEffect(() => {
     let alive = true
-    fetchScores()
-      .then((res) => {
-        if (!alive || !res.ok) return
-        const best = (res.scores || []).reduce((max, s) => Math.max(max, Number(s.score) || 0), 0)
-        if (best > 0) setHighScore(String(best))
+    const boards = [...new Set(GAMES.filter((g) => g.board).map((g) => g.board))]
+    Promise.all(boards.map((board) => fetchScores(board).then((res) => ({ board, res }))))
+      .then((pairs) => {
+        if (!alive) return
+        const next = {}
+        for (const { board, res } of pairs) {
+          if (res.ok && res.scores && res.scores.length > 0) next[board] = res.scores[0].score
+        }
+        setRecords(next)
       })
       .catch(() => {})
     return () => {
@@ -42,10 +48,18 @@ export default function GamesPage() {
     toastTimer.current = window.setTimeout(() => setToast(''), 2400)
   }
 
+  const recordFor = (game) => {
+    const metric = (BOARDS[game.board] || BOARDS['2048']).metric
+    const value = records[game.board]
+    return {
+      label: metric === 'time' ? t('games.fastest') : t('games.highScore'),
+      value: typeof value === 'number' ? formatScore(value, game.board) : '—',
+    }
+  }
+
   const labels = {
     tagLive: t('games.tagLive'),
     tagSoon: t('games.tagSoon'),
-    highScore: t('games.highScore'),
     soonFoot: t('games.soonFoot'),
     enter: t('games.enter'),
     soonGo: t('games.soonGo'),
@@ -55,13 +69,15 @@ export default function GamesPage() {
     <Box w="full" py={[5, 9]}>
       <Container maxW={['full', 'full', '3xl']} px={[3, 6]}>
         <div className="gp-wrap">
-          <section className="gp-win" aria-labelledby="gp-title">
+          <section className="gp-win" aria-labelledby="gp-title" ref={shellRef}>
             <div className="gp-win__bar">
-              <span className="gp-lights" aria-hidden="true">
-                {LIGHT_COLORS.map((color) => (
-                  <i key={color} style={{ background: color }} />
-                ))}
-              </span>
+              <WindowLights
+                onFullscreen={toggleFullscreen}
+                isFull={isFull}
+                closeHref={HASH_HOME}
+                closeLabel={t('games.close')}
+                fullscreenLabel={isFull ? t('common.exitFullscreen') : t('common.fullscreen')}
+              />
 
               <h1 className="gp-title" id="gp-title">
                 {t('games.title')}
@@ -72,10 +88,6 @@ export default function GamesPage() {
               <span className="gp-count">
                 <b>{LIVE_COUNT}</b> {t('games.countSuffix')}
               </span>
-
-              <a className="gp-close" href={HASH_HOME} aria-label={t('games.close')} title={t('games.close')}>
-                ×
-              </a>
             </div>
 
             <div className="gp-strip">
@@ -101,7 +113,7 @@ export default function GamesPage() {
                     game={game}
                     lang={lang}
                     labels={labels}
-                    highScore={highScore}
+                    record={recordFor(game)}
                     onSoon={(name) => showToast(t('games.toastSoon', { name }))}
                   />
                 ))}

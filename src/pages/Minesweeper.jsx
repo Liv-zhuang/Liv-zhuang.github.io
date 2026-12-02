@@ -1,8 +1,10 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { Box, Container, Flex, HStack, Text } from '@chakra-ui/react'
 import { useTranslation } from 'react-i18next'
+import Comments from '../components/Comments'
 import Footer from '../components/Footer'
-import { GameButton, GameShell, GameStat } from '../components/GameChrome'
+import GameLeaderboard from '../components/GameLeaderboard'
+import { GameButton, GameRulesDialog, GameShell, GameStat } from '../components/GameChrome'
 import { useFullscreen } from '../lib/fullscreen'
 import { G } from '../lib/gameTheme'
 import {
@@ -39,6 +41,7 @@ export default function Minesweeper() {
   const [elapsed, setElapsed] = useState(0)
   const [flagMode, setFlagMode] = useState(false)
   const [best, setBest] = useState(readBest)
+  const [rulesOpen, setRulesOpen] = useState(false)
 
   // 计时：只有进行中才走
   useEffect(() => {
@@ -154,6 +157,9 @@ export default function Minesweeper() {
               <GameButton onClick={restart} tone="accent">
                 {t('mines.restart')}
               </GameButton>
+              <GameButton onClick={() => setRulesOpen(true)} tone="icon" label={t('mines.rulesTitle')}>
+                ?
+              </GameButton>
             </>
           }
         >
@@ -245,7 +251,20 @@ export default function Minesweeper() {
             )}
           </Box>
         </GameShell>
+
+        <GameLeaderboard board="mines" pendingValue={status === 'won' ? elapsed : null} />
+        <Comments id="comment-mines" page="mines" titleKey="comments.titleMines" />
       </Container>
+
+      <GameRulesDialog
+        open={rulesOpen}
+        onClose={() => setRulesOpen(false)}
+        title={t('mines.rulesTitle')}
+        rulesTitle={t('mines.rulesTitle')}
+        rules={t('mines.rules')}
+        scoringTitle={t('mines.scoringTitle')}
+        scoring={t('mines.scoring')}
+      />
       <Footer />
     </Box>
   )

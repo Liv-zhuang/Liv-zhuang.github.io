@@ -15,6 +15,7 @@ export const GAMES = [
     },
     status: 'live',
     href: HASH_PLAY,
+    board: '2048',
     art: 'tile2048',
   },
   {
@@ -26,6 +27,7 @@ export const GAMES = [
     },
     status: 'live',
     href: HASH_MINES,
+    board: 'mines',
     art: 'minesweeper',
   },
   {
@@ -37,6 +39,7 @@ export const GAMES = [
     },
     status: 'live',
     href: HASH_SUDOKU,
+    board: 'sudoku',
     art: 'sudoku',
   },
 ]

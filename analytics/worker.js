@@ -17,7 +17,7 @@ const COMMENT_LIST_LIMIT = 50
 const COMMENT_MAX_NAME = 24
 const COMMENT_MAX_BODY = 600
 const COMMENT_RATE_TTL = 20 // 秒：同一 IP 20 秒只能发一条
-const COMMENT_PAGES = { about: true, jobs: true, play: true, games: true }
+const COMMENT_PAGES = { about: true, jobs: true, play: true, games: true, mines: true, sudoku: true }
 
 // ── 2048 联机排行榜 ─────────────────────────────────────────
 const SCORE_TTL = 60 * 60 * 24 * 365 // 1 年
@@ -157,7 +157,7 @@ async function handleCommentsPost(request, env) {
   return json({ ok: true, comment: { id, nickname, body: text, ts, parentId } })
 }
 
-// 需要 ADMIN_TOKEN 的留言管理：改名 / 删除（给站主用）
+// 需要 ADMIN_TOKEN 的内容管理：留言改名/改正文/删除，排行榜成绩删除（给站主用）
 async function handleCommentAdmin(request, env) {
   let body = {}
   try {
@@ -172,7 +172,10 @@ async function handleCommentAdmin(request, env) {
 
   const action = String(body.action || '')
   const id = String(body.id || '')
-  if (!id.startsWith('comment:')) return json({ ok: false, error: 'bad-id' }, 400)
+  const isComment = id.startsWith('comment:')
+  const isScore = id.startsWith('score:')
+  if (!isComment && !isScore) return json({ ok: false, error: 'bad-id' }, 400)
+  if (isScore && action !== 'delete') return json({ ok: false, error: 'bad-action' }, 400)
 
   let current = null
   try {
@@ -223,7 +226,27 @@ async function handleCommentAdmin(request, env) {
   return json({ ok: false, error: 'bad-action' }, 400)
 }
 
+// 排行榜按"榜"区分：2048 比分数（越大越好），扫雷/数独比用时（越短越好）
+const SCORE_BOARDS = {
+  '2048': { order: 'desc', min: 1, max: 1000000 },
+  mines: { order: 'asc', min: 1, max: 86400 },
+  sudoku: { order: 'asc', min: 1, max: 86400 },
+}
+const DEFAULT_BOARD = '2048'
+
+function boardOf(value) {
+  return typeof value === 'string' && SCORE_BOARDS[value] ? value : null
+}
+
 async function handleScoresList(request, env) {
+  let board = DEFAULT_BOARD
+  try {
+    const asked = boardOf(new URL(request.url).searchParams.get('board'))
+    if (asked) board = asked
+  } catch (e) {
+    /* 用默认榜 */
+  }
+
   const items = []
   let cursor
   try {
@@ -232,7 +255,10 @@ async function handleScoresList(request, env) {
       for (const key of res.keys) {
         const meta = key.metadata || {}
         if (typeof meta.score !== 'number') continue
-        items.push({ name: meta.name || '', score: meta.score, ts: meta.ts || 0 })
+        // 老数据没有 board 字段，一律算 2048 的榜
+        const entryBoard = SCORE_BOARDS[meta.board] ? meta.board : DEFAULT_BOARD
+        if (entryBoard !== board) continue
+        items.push({ id: key.name, name: meta.name || '', score: meta.score, ts: meta.ts || 0 })
       }
       cursor = res.list_complete ? undefined : res.cursor
     } while (cursor)
@@ -240,8 +266,9 @@ async function handleScoresList(request, env) {
     /* KV 未绑定等情况：返回空榜 */
   }
 
-  items.sort((a, b) => b.score - a.score || (a.ts || 0) - (b.ts || 0))
-  return json({ ok: true, scores: items.slice(0, SCORE_LIST_LIMIT) })
+  const asc = SCORE_BOARDS[board].order === 'asc'
+  items.sort((a, b) => (asc ? a.score - b.score : b.score - a.score) || (a.ts || 0) - (b.ts || 0))
+  return json({ ok: true, board, scores: items.slice(0, SCORE_LIST_LIMIT) })
 }
 
 async function handleScoresPost(request, env) {
@@ -252,10 +279,12 @@ async function handleScoresPost(request, env) {
     body = {}
   }
 
+  const board = boardOf(body.board) || DEFAULT_BOARD
+  const rule = SCORE_BOARDS[board]
   const name = cleanText(body.name, SCORE_MAX_NAME)
   const score = Math.floor(Number(body.score))
   if (!name) return json({ ok: false, error: 'empty-name' }, 400)
-  if (!Number.isFinite(score) || score <= 0 || score > SCORE_MAX_VALUE) {
+  if (!Number.isFinite(score) || score < rule.min || score > rule.max) {
     return json({ ok: false, error: 'bad-score' }, 400)
   }
 
@@ -273,14 +302,14 @@ async function handleScoresPost(request, env) {
   const ts = Date.now()
   try {
     await env.KV.put(`score:${ts}:${Math.random().toString(36).slice(2, 8)}`, '', {
-      metadata: { name, score, ts },
+      metadata: { name, score, ts, board },
       expirationTtl: SCORE_TTL,
     })
   } catch (e) {
     return json({ ok: false, error: 'storage' }, 500)
   }
 
-  return json({ ok: true })
+  return json({ ok: true, board })
 }
 
 // 扫 log: 前缀算出 PV（日志条数）与 UV（去重后的访客 IP 哈希数）

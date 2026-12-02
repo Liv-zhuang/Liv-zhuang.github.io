@@ -5,7 +5,7 @@ import { HASH_GAMES } from '../lib/route'
 // 窗口左上角的三个"交通灯"：
 //   红 = 关闭（回游戏广场）  黄 = 装饰  绿 = 全屏
 // 视觉上是 9px 的小圆点，点击区用 padding 放大，避免难点中。
-export function WindowLights({ onFullscreen, isFull, closeLabel, fullscreenLabel }) {
+export function WindowLights({ onFullscreen, isFull, closeLabel, fullscreenLabel, closeHref = HASH_GAMES }) {
   const hit = {
     p: '5px',
     lineHeight: '0',
@@ -18,7 +18,7 @@ export function WindowLights({ onFullscreen, isFull, closeLabel, fullscreenLabel
 
   return (
     <HStack spacing={0.5} flexShrink={0}>
-      <Box as="a" href={HASH_GAMES} aria-label={closeLabel} title={closeLabel} {...hit}>
+      <Box as="a" href={closeHref} aria-label={closeLabel} title={closeLabel} {...hit}>
         <Box w="9px" h="9px" borderRadius="full" bg="#e35d6a" display="block" />
       </Box>
       <Box as="span" aria-hidden="true" p="5px" lineHeight="0">
@@ -140,5 +140,53 @@ export function GameStat({ label, value, color }) {
         {value}
       </Text>
     </Flex>
+  )
+}
+
+// 规则弹窗：玩法 + 计分规则（说明为什么能上榜）
+export function GameRulesDialog({ open, onClose, title, rulesTitle, rules, scoringTitle, scoring }) {
+  if (!open) return null
+  return (
+    <Box position="fixed" inset={0} zIndex={1200} display="flex" alignItems="center" justifyContent="center" p={4}>
+      <Box position="absolute" inset={0} bg="rgba(6,5,10,0.78)" onClick={onClose} />
+      <Box
+        position="relative"
+        role="dialog"
+        aria-modal="true"
+        aria-label={title}
+        w="full"
+        maxW="520px"
+        bg={G.panel}
+        border="1px solid"
+        borderColor={G.shellBorder}
+        borderRadius="12px"
+        p={[4, 5]}
+        boxShadow="0 28px 64px -24px rgba(0,0,0,0.9)"
+      >
+        <Flex align="center" gap={2} mb={3}>
+          <Text fontFamily="mono" fontSize="sm" fontWeight={700} color={G.text}>
+            {title}
+          </Text>
+          <Box flex="1" />
+          <GameButton onClick={onClose} tone="icon" label="×">
+            ×
+          </GameButton>
+        </Flex>
+
+        <Text fontFamily="mono" fontSize="2xs" fontWeight={700} color={G.accent} mb={1.5} letterSpacing="0.04em">
+          {rulesTitle}
+        </Text>
+        <Text fontFamily="mono" fontSize="2xs" color={G.secondaryText} lineHeight="1.9" mb={4} whiteSpace="pre-wrap">
+          {rules}
+        </Text>
+
+        <Text fontFamily="mono" fontSize="2xs" fontWeight={700} color={G.accent} mb={1.5} letterSpacing="0.04em">
+          {scoringTitle}
+        </Text>
+        <Text fontFamily="mono" fontSize="2xs" color={G.secondaryText} lineHeight="1.9" whiteSpace="pre-wrap">
+          {scoring}
+        </Text>
+      </Box>
+    </Box>
   )
 }

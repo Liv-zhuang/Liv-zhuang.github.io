@@ -1,8 +1,10 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { Box, Container, Flex, HStack, Text } from '@chakra-ui/react'
 import { useTranslation } from 'react-i18next'
+import Comments from '../components/Comments'
 import Footer from '../components/Footer'
-import { GameButton, GameShell, GameStat } from '../components/GameChrome'
+import GameLeaderboard from '../components/GameLeaderboard'
+import { GameButton, GameRulesDialog, GameShell, GameStat } from '../components/GameChrome'
 import { useFullscreen } from '../lib/fullscreen'
 import { G } from '../lib/gameTheme'
 import { CELLS, SIZE, findConflicts, isComplete, makePuzzle, solve } from '../lib/sudoku'
@@ -30,6 +32,7 @@ export default function Sudoku() {
   const [elapsed, setElapsed] = useState(0)
   const [best, setBest] = useState(readBest)
   const [checked, setChecked] = useState(false)
+  const [rulesOpen, setRulesOpen] = useState(false)
 
   const given = useMemo(() => round.puzzle.map((v) => v !== 0), [round])
   const conflicts = useMemo(() => findConflicts(grid), [grid])
@@ -161,6 +164,9 @@ export default function Sudoku() {
               <GameButton onClick={() => setChecked(true)}>{t('sudoku.check')}</GameButton>
               <GameButton onClick={restart} tone="accent">
                 {t('sudoku.restart')}
+              </GameButton>
+              <GameButton onClick={() => setRulesOpen(true)} tone="icon" label={t('sudoku.rulesTitle')}>
+                ?
               </GameButton>
             </>
           }
@@ -296,7 +302,20 @@ export default function Sudoku() {
             )}
           </Box>
         </GameShell>
+
+        <GameLeaderboard board="sudoku" pendingValue={status === 'won' ? elapsed : null} />
+        <Comments id="comment-sudoku" page="sudoku" titleKey="comments.titleSudoku" />
       </Container>
+
+      <GameRulesDialog
+        open={rulesOpen}
+        onClose={() => setRulesOpen(false)}
+        title={t('sudoku.rulesTitle')}
+        rulesTitle={t('sudoku.rulesTitle')}
+        rules={t('sudoku.rules')}
+        scoringTitle={t('sudoku.scoringTitle')}
+        scoring={t('sudoku.scoring')}
+      />
       <Footer />
     </Box>
   )

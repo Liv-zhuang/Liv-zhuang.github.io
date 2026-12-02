@@ -56,7 +56,7 @@ const ART = {
   ),
 }
 
-export default function GameCard({ game, lang, labels, highScore, onSoon }) {
+export default function GameCard({ game, lang, labels, record, onSoon }) {
   const name = game.name[lang] || game.name.zh
   const desc = game.desc[lang] || game.desc.zh
   const live = game.status === 'live'
@@ -76,7 +76,7 @@ export default function GameCard({ game, lang, labels, highScore, onSoon }) {
       <div className="gp-foot">
         {live ? (
           <span>
-            {labels.highScore} <b>{highScore}</b>
+            {record.label} <b>{record.value}</b>
           </span>
         ) : (
           <span>{labels.soonFoot}</span>

@@ -37,6 +37,22 @@ const resources = {
         toastAsk: '想玩什么？在「关于我」页的留言板告诉我，我加进广场。',
         close: '回到首页',
         stripLive: '进行中 · {{live}} 个可玩',
+        fastest: '最快',
+      },
+      leaderboard: {
+        title: '联机排行榜',
+        metricTime: '用时越短越靠前',
+        pendingTitle: '排行榜待部署',
+        pendingBody: '成绩要保存并公开显示，需要一个后端。Cloudflare Worker 已经写好，部署一次即可生效。',
+        empty: '还没有人上榜，来做第一个',
+        loading: '加载中…',
+        yourName: '你的昵称',
+        namePh: '写个名字',
+        yourTime: '本局用时',
+        submit: '提交成绩',
+        submitted: '已上榜',
+        failed: '提交失败，请稍后重试',
+        note: '可选择提交 · 昵称和成绩将公开显示在联机排行榜',
       },
       common: {
         fullscreen: '全屏',
@@ -58,6 +74,12 @@ const resources = {
         hint: '左键翻格，右键插旗（手机上先点「标记」再点格子）。',
         wonBanner: '扫干净了，用时 {{s}} 秒。',
         lostBanner: '踩到雷了，再来一把？',
+        rulesTitle: '玩法与计分规则',
+        rules:
+          '9×9 共 10 颗雷。左键翻格，数字表示周围八格里有几颗雷；右键插旗标记你认为是雷的格子（手机上先点「标记」再点格子）。把除雷以外的格子全部翻开就赢，点到雷即失败。第一次点击和它周围的 8 格永远没有雷，可以放心开局。',
+        scoringTitle: '怎么进排行榜',
+        scoring:
+          '只有通关才算成绩：从第一下点击开始计时，翻完所有非雷格的那一刻停表，用时越短排名越靠前。踩雷的成绩不入榜；点「重开」会重新计时。',
       },
       sudoku: {
         windowTitle: '数独 · 游戏大厅',
@@ -74,6 +96,12 @@ const resources = {
         hint: '点格子后用 1-9 填，方向键移动，退格清除。',
         wrongCount: '有 {{n}} 处填错了',
         wonBanner: '解开了，用时 {{s}} 秒。',
+        rulesTitle: '玩法与计分规则',
+        rules:
+          '9×9 棋盘分成 9 个三乘三小宫。把 1-9 填进空格，使每一行、每一列、每个小宫里 1-9 各出现一次。题目自带的数字不能改，冲突的格子会标红；「检查」可以标出填错的位置。',
+        scoringTitle: '怎么进排行榜',
+        scoring:
+          '只有完整解开才算成绩：从这一题开始计时，填满且没有任何冲突的那一刻停表，用时越短排名越靠前。点「换一题」会重新计时。用「提示一格」也能上榜。',
       },
       hero: {
         greeting: '你好，我是',
@@ -224,6 +252,8 @@ const resources = {
         titleJobs: '留言板',
         titlePlay: '留言板',
         titleGames: '留言板',
+        titleMines: '留言板',
+        titleSudoku: '留言板',
         nickname: '昵称',
         nicknamePh: '怎么称呼你',
         message: '留言内容',
@@ -342,6 +372,22 @@ const resources = {
         toastAsk: 'What do you want to play? Tell me on the guestbook in About.',
         close: 'Back to home',
         stripLive: 'Live · {{live}} playable',
+        fastest: 'Fastest',
+      },
+      leaderboard: {
+        title: 'Leaderboard',
+        metricTime: 'Fastest time ranks first',
+        pendingTitle: 'Leaderboard not deployed',
+        pendingBody: 'Saving and showing scores needs a backend. The Cloudflare Worker is ready — one deploy turns it on.',
+        empty: 'No entries yet — be the first',
+        loading: 'Loading…',
+        yourName: 'Your nickname',
+        namePh: 'Pick a name',
+        yourTime: 'Your time',
+        submit: 'Submit',
+        submitted: 'On the board',
+        failed: 'Submit failed, try again',
+        note: 'Optional · nickname and time are shown publicly on the leaderboard',
       },
       common: {
         fullscreen: 'Fullscreen',
@@ -363,6 +409,12 @@ const resources = {
         hint: 'Left-click to dig, right-click to flag (on phones, tap Flag first).',
         wonBanner: 'All clear in {{s}}s.',
         lostBanner: 'You hit a mine. Again?',
+        rulesTitle: 'How to play & scoring',
+        rules:
+          '9×9 with 10 mines. Left-click to dig — the number tells you how many mines touch that cell. Right-click to flag a suspected mine (on phones, tap Flag first). Reveal every safe cell to win; hitting a mine loses. The first click and its 8 neighbours never contain mines.',
+        scoringTitle: 'How the leaderboard works',
+        scoring:
+          'Only a win counts: the clock starts on your first click and stops the moment the last safe cell is revealed. Shorter time ranks higher; a lost game never enters the board. Restart resets the clock.',
       },
       sudoku: {
         windowTitle: 'Sudoku · Game Hall',
@@ -379,6 +431,12 @@ const resources = {
         hint: 'Pick a cell, type 1-9, use arrow keys to move, Backspace to clear.',
         wrongCount: '{{n}} wrong entries',
         wonBanner: 'Solved in {{s}}s.',
+        rulesTitle: 'How to play & scoring',
+        rules:
+          'The 9×9 grid is split into nine 3×3 boxes. Fill the empty cells with 1-9 so every row, column and box contains each digit exactly once. Given digits cannot be changed; conflicting cells turn red, and Check marks wrong entries.',
+        scoringTitle: 'How the leaderboard works',
+        scoring:
+          'Only a solved puzzle counts: the clock starts with the puzzle and stops the moment the grid is complete with no conflicts. Shorter time ranks higher. New puzzle resets the clock; using Reveal one is allowed.',
       },
       hero: {
         greeting: "Hi, I'm",
@@ -529,6 +587,8 @@ const resources = {
         titleJobs: 'Guestbook',
         titlePlay: 'Guestbook',
         titleGames: 'Guestbook',
+        titleMines: 'Guestbook',
+        titleSudoku: 'Guestbook',
         nickname: 'Nickname',
         nicknamePh: 'What should I call you',
         message: 'Comment',

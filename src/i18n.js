@@ -57,6 +57,9 @@ const resources = {
       common: {
         fullscreen: '页面全屏（铺满浏览器）',
         exitFullscreen: '还原窗口大小',
+        restoreWindow: '还原窗口（退出全屏）',
+        closeWindow: '关闭窗口',
+        minimize: '最小化到后台（保留窗口形态）',
       },
       mines: {
         windowTitle: '扫雷 · 游戏大厅',
@@ -392,6 +395,9 @@ const resources = {
       common: {
         fullscreen: 'Fill the page',
         exitFullscreen: 'Restore window',
+        restoreWindow: 'Restore window (leave page fullscreen)',
+        closeWindow: 'Close window',
+        minimize: 'Minimize to background (keeps window state)',
       },
       mines: {
         windowTitle: 'Minesweeper · Game Hall',

@@ -58,6 +58,33 @@ export function useGameViewport() {
   return useContext(ViewportContext) || { maximized: false, toggle: () => {}, exit: () => {} }
 }
 
+// 窗口上三个按钮的语义（像桌面窗口）：
+//   红 = 关闭：放大状态下先还原窗口并留在本页；普通状态下真正关掉（回上一级）
+//   黄 = 最小化到后台：直接回上一级，但**保留窗口形态**（下次进来还是原来的大小/全屏）
+//   绿 = 页面全屏 ⇄ 还原
+export function useWindowActions(parentHref) {
+  const { maximized, exit } = useGameViewport()
+
+  const go = useCallback((href) => {
+    try {
+      window.location.hash = href
+    } catch {
+      /* 忽略 */
+    }
+  }, [])
+
+  const close = useCallback(() => {
+    if (maximized) exit()
+    else go(parentHref)
+  }, [maximized, exit, go, parentHref])
+
+  const minimize = useCallback(() => {
+    go(parentHref)
+  }, [go, parentHref])
+
+  return { maximized, close, minimize }
+}
+
 // 放大时锁住页面滚动；组件卸载（离开游戏页）时自动恢复
 export function useBodyScrollLock(active) {
   useEffect(() => {

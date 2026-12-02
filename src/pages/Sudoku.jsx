@@ -5,7 +5,6 @@ import Comments from '../components/Comments'
 import Footer from '../components/Footer'
 import GameLeaderboard from '../components/GameLeaderboard'
 import { GameButton, GameRulesDialog, GameShell, GameStat } from '../components/GameChrome'
-import { useGameViewport } from '../lib/gameViewport'
 import { G } from '../lib/gameTheme'
 import { CELLS, SIZE, findConflicts, isComplete, makePuzzle, solve } from '../lib/sudoku'
 
@@ -22,7 +21,6 @@ function readBest() {
 export default function Sudoku() {
   const { t } = useTranslation()
   const shellRef = useRef(null)
-  const { maximized } = useGameViewport()
 
   const [round, setRound] = useState(() => makePuzzle())
   const [grid, setGrid] = useState(() => round.puzzle.slice())
@@ -145,8 +143,6 @@ export default function Sudoku() {
       <Container maxW={['full', 'full', '3xl']} px={[3, 6]}>
         <GameShell
           shellRef={shellRef}
-          closeLabel={t('games.close')}
-          fullscreenLabel={maximized ? t('common.exitFullscreen') : t('common.fullscreen')}
           title={t('sudoku.windowTitle')}
           stripLeft={
             <>

@@ -72,11 +72,7 @@ export default function GamesPage() {
         <div className="gp-wrap">
           <section className={`gp-win${maximized ? ' is-max' : ''}`} aria-labelledby="gp-title" ref={shellRef}>
             <div className="gp-win__bar">
-              <WindowLights
-                closeHref={HASH_HOME}
-                closeLabel={t('games.close')}
-                fullscreenLabel={maximized ? t('common.exitFullscreen') : t('common.fullscreen')}
-              />
+              <WindowLights parentHref={HASH_HOME} />
 
               <h1 className="gp-title" id="gp-title">
                 {t('games.title')}

@@ -1,13 +1,17 @@
 import { Link, Text } from '@chakra-ui/react'
 import { useTranslation } from 'react-i18next'
 import { HASH_GAMES } from '../lib/route'
+import { useGameViewport } from '../lib/gameViewport'
 
-// 首页彩蛋：一个小方块，里面是一条线条画的鱼。点进去是游戏广场。
+// 首页彩蛋：一个小方块，里面是一条线条画的鱼。点进去是游戏广场（永远是"第一个界面"）。
+// 进入时顺便把窗口还原成普通大小 —— 从首页fresh进来，看到的就是广场本来的样子。
 export default function FishTile() {
   const { t } = useTranslation()
+  const { exit } = useGameViewport()
   return (
     <Link
       href={HASH_GAMES}
+      onClick={() => exit()}
       aria-label={t('games.entryLabel')}
       title={t('games.entryLabel')}
       display="inline-flex"

@@ -343,12 +343,19 @@ src/
 - **诚实原则（硬约束）**：`status !== 'live'` 的卡片一律不可点，渲染成 `<button>` 并弹「还在做」提示；只有 live 卡是 `<a>` 真链接。不要给未完成的游戏造入口或假成绩。
 - 2048 卡片的「最高分」来自已有的 `fetchScores()`（取全部里最大值），**取不到显示 `—`**，不写死。
 - 配色复用 2048 那一套：已抽到 **`src/lib/gameTheme.js`**（`G` / `TILE_COLORS` / `tileColor`），2048 和广场都从这里取，改色只改这一个文件。广场窗口在明暗主题下**都保持深色**（和 2048 一致）。
-- 导航层级：首页（鱼块）→ 广场 → 各自游戏；**游戏窗口左上角三个圆点**：
-  **红点 = 关闭（回广场）**、黄点 = 装饰、**绿点 = 页面全屏**。
+- 导航层级：首页（鱼块）→ 广场 → 各自游戏。**首页鱼块永远进"第一个界面"（广场），并且进入时会把窗口还原成普通大小。**
+- **窗口三个灯是桌面窗口语义**（实现在 `GameChrome.jsx` 的 `WindowLights` + `gameViewport.jsx` 的 `useWindowActions`）：
+
+  | 灯 | 行为 |
+  |---|---|
+  | 🔴 红 | **关闭**：放大状态 → 先还原窗口并**留在本页**；普通状态 → 回上一级（游戏 → 广场，广场 → 首页） |
+  | 🟡 黄 | **最小化到后台**：直接回上一级，但**保留窗口形态**（放大就还放大，下次进来一样） |
+  | 🟢 绿 | **页面全屏 ⇄ 还原** |
+
 - ⚠️ **「页面全屏」不是浏览器/系统全屏**（用户明确要求）：不用 `requestFullscreen`，而是把窗口变成
   `position: fixed; inset: 0; z-index: 1150` 铺满浏览器可视区，导航被盖住，地址栏保留，Esc 可退出。
-  状态存在 `localStorage('livgame.maximized')`，**切换游戏页面不会掉**（像站点里的一个小程序）；
-  实现在 **`src/lib/gameViewport.jsx`**（`GameViewportProvider` / `useGameViewport` / `useBodyScrollLock` / `MAXIMIZED_SX`），
+  状态存在 `localStorage('livgame.maximized')`，**游戏之间切换不会掉**；实现在 **`src/lib/gameViewport.jsx`**
+  （`GameViewportProvider` / `useGameViewport` / `useWindowActions` / `useBodyScrollLock` / `MAXIMIZED_SX`），
   Provider 在 `App.jsx` 顶层。原来的 `src/lib/fullscreen.js` 已删除。
 - 标题栏右侧原来的 `×` 已删除（用户要求，避免和红点重复）。
 - 2048 页面里**「玩法 / 计分」两张常驻卡片已删除**（用户要求：内容和右上角 `?` 弹窗重复，只保留弹窗）。

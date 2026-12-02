@@ -1,13 +1,19 @@
 import { Box, Flex, HStack, Text } from '@chakra-ui/react'
+import { useTranslation } from 'react-i18next'
 import { G } from '../lib/gameTheme'
 import { HASH_GAMES } from '../lib/route'
-import { MAXIMIZED_SX, useBodyScrollLock, useGameViewport } from '../lib/gameViewport'
+import { MAXIMIZED_SX, useBodyScrollLock, useGameViewport, useWindowActions } from '../lib/gameViewport'
 
-// 窗口左上角的三个"交通灯"：
-//   红 = 关闭（回游戏广场）  黄 = 装饰  绿 = 页面全屏（铺满浏览器可视区，不是系统全屏）
+// 窗口左上角的三个"交通灯"（语义像桌面窗口）：
+//   红 = 关闭（放大时先还原窗口并留在本页，普通时回上一级）
+//   黄 = 最小化到后台（回上一级，但保留窗口形态）
+//   绿 = 页面全屏 ⇄ 还原（铺满浏览器可视区，不是系统全屏）
 // 视觉上是 9px 的小圆点，点击区用 padding 放大，避免难点中。
-export function WindowLights({ closeLabel, fullscreenLabel, closeHref = HASH_GAMES }) {
+export function WindowLights({ parentHref = HASH_GAMES }) {
+  const { t } = useTranslation()
   const { maximized, toggle } = useGameViewport()
+  const { close, minimize } = useWindowActions(parentHref)
+
   const hit = {
     p: '5px',
     lineHeight: '0',
@@ -20,18 +26,25 @@ export function WindowLights({ closeLabel, fullscreenLabel, closeHref = HASH_GAM
 
   return (
     <HStack spacing={0.5} flexShrink={0}>
-      <Box as="a" href={closeHref} aria-label={closeLabel} title={closeLabel} {...hit}>
+      <Box
+        as="button"
+        type="button"
+        onClick={close}
+        aria-label={maximized ? t('common.restoreWindow') : t('common.closeWindow')}
+        title={maximized ? t('common.restoreWindow') : t('common.closeWindow')}
+        {...hit}
+      >
         <Box w="9px" h="9px" borderRadius="full" bg="#e35d6a" display="block" />
       </Box>
-      <Box as="span" aria-hidden="true" p="5px" lineHeight="0">
+      <Box as="button" type="button" onClick={minimize} aria-label={t('common.minimize')} title={t('common.minimize')} {...hit}>
         <Box w="9px" h="9px" borderRadius="full" bg="#e8b45a" display="block" />
       </Box>
       <Box
         as="button"
         type="button"
         onClick={toggle}
-        aria-label={fullscreenLabel}
-        title={fullscreenLabel}
+        aria-label={maximized ? t('common.restoreWindow') : t('common.fullscreen')}
+        title={maximized ? t('common.restoreWindow') : t('common.fullscreen')}
         aria-pressed={maximized}
         {...hit}
       >
@@ -42,7 +55,7 @@ export function WindowLights({ closeLabel, fullscreenLabel, closeHref = HASH_GAM
 }
 
 // 通用游戏窗口：标题栏（灯 + 标题 + 右侧按钮）+ 状态条 + 舞台
-export function GameShell({ title, shellRef, closeLabel, fullscreenLabel, toolbar, stripLeft, stripRight, children }) {
+export function GameShell({ title, shellRef, parentHref = HASH_GAMES, toolbar, stripLeft, stripRight, children }) {
   const { maximized } = useGameViewport()
   useBodyScrollLock(maximized)
 
@@ -71,7 +84,7 @@ export function GameShell({ title, shellRef, closeLabel, fullscreenLabel, toolba
         top={maximized ? 0 : undefined}
         zIndex={maximized ? 2 : undefined}
       >
-        <WindowLights closeLabel={closeLabel} fullscreenLabel={fullscreenLabel} />
+        <WindowLights parentHref={parentHref} />
 
         <Text fontFamily="mono" fontSize="xs" fontWeight={600} color={G.text} noOfLines={1}>
           {title}

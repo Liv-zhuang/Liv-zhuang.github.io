@@ -424,10 +424,7 @@ export default function Play2048() {
             top={maximized ? 0 : undefined}
             zIndex={maximized ? 2 : undefined}
           >
-            <WindowLights
-              closeLabel={t('play.closeWindow')}
-              fullscreenLabel={maximized ? t('common.exitFullscreen') : t('common.fullscreen')}
-            />
+            <WindowLights />
 
             <Text fontFamily="mono" fontSize="xs" fontWeight={600} color={G.text} noOfLines={1}>
               {t('play.windowTitle')}

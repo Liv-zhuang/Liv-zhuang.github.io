@@ -5,7 +5,6 @@ import Comments from '../components/Comments'
 import Footer from '../components/Footer'
 import GameLeaderboard from '../components/GameLeaderboard'
 import { GameButton, GameRulesDialog, GameShell, GameStat } from '../components/GameChrome'
-import { useGameViewport } from '../lib/gameViewport'
 import { G } from '../lib/gameTheme'
 import {
   COLS,
@@ -33,7 +32,6 @@ function readBest() {
 export default function Minesweeper() {
   const { t } = useTranslation()
   const shellRef = useRef(null)
-  const { maximized } = useGameViewport()
 
   const [board, setBoard] = useState(() => createEmptyBoard())
   const [status, setStatus] = useState('ready')
@@ -134,8 +132,6 @@ export default function Minesweeper() {
       <Container maxW={['full', 'full', '3xl']} px={[3, 6]}>
         <GameShell
           shellRef={shellRef}
-          closeLabel={t('games.close')}
-          fullscreenLabel={maximized ? t('common.exitFullscreen') : t('common.fullscreen')}
           title={t('mines.windowTitle')}
           stripLeft={
             <>

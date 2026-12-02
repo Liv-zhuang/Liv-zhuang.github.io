@@ -3,6 +3,17 @@
 > ⚠️ 全部是**虚拟娱乐积分**：不可充值、不可提现、不可兑换实物或现金、不可转让。
 > 本项目不包含任何真实货币相关功能。
 
+## 当前部署状态
+
+- **已部署在 Render**：`https://room-games-server.onrender.com`
+  （service id `srv-dc7uufk9v7es73fla1pg`，Root Directory `server`，Free 实例）
+- 前端配置：`public/room-games/js/config.js` → `GAME_SERVER = 'https://room-games-server.onrender.com'`
+- 环境变量：`CORS_ORIGIN=https://liv-zhuang.github.io`
+- 健康检查：`GET /health` → `{"ok":true,"games":1}`
+
+> 免费实例空闲 15 分钟会休眠，**首次连接要等 30 秒左右**；前端 `net.js` 会先打一次
+> `/health` 预热再连 socket，并且给了 25 秒连接超时。
+
 ## 目录
 
 ```

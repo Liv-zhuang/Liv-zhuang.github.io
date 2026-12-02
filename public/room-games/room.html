@@ -1,0 +1,84 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>房间 · 虚拟娱乐积分</title>
+<link rel="stylesheet" href="css/app.css" />
+</head>
+<body>
+<!-- 飞过的弹幕 -->
+<div id="danmaku" aria-hidden="true"></div>
+
+<div class="topbar">
+  <h1 id="title">房间</h1>
+  <span class="grow"></span>
+  <a href="index.html">返回游戏列表</a>
+</div>
+
+<div class="wrap">
+  <div class="roombar">
+    <div class="codebox">
+      <span class="hint">房间号</span>
+      <span class="code" id="room-code">----</span>
+      <button class="ghost" id="copy-code" title="复制房间号">复制</button>
+      <span class="pw" id="room-pw"></span>
+      <button class="ghost" id="copy-pw" title="复制房间密码" style="display:none">复制密码</button>
+    </div>
+    <span class="grow" style="flex:1"></span>
+    <button class="ghost" id="leave">离开房间</button>
+  </div>
+
+  <div id="banner" class="notice" style="display:none"></div>
+
+  <div class="table">
+    <div>
+      <div class="card">
+        <h2 id="phase-title">等待开局</h2>
+        <div class="seats" id="seats"></div>
+
+        <div style="margin-top:12px" class="hint">桌面中央</div>
+        <div class="play-area" id="center"></div>
+
+        <div class="hint" id="hand-title">我的手牌</div>
+        <div class="hand" id="hand"></div>
+
+        <div class="row" id="actions"></div>
+        <div class="result" id="result" style="display:none"></div>
+        <div class="log" id="log"></div>
+      </div>
+    </div>
+
+    <div class="side">
+      <div class="card">
+        <h2>观战 <span id="spec-count" style="color:var(--muted)">0</span></h2>
+        <div class="spectators" id="spectators">还没有观战者</div>
+      </div>
+
+      <!-- 弹幕：可收起 / 展开，展开能看到每条是谁发的 -->
+      <div class="chat" id="chat">
+        <header id="chat-toggle">
+          <span>弹幕</span>
+          <span class="count" id="chat-count">0</span>
+          <span class="grow"></span>
+          <span id="chat-arrow">收起</span>
+        </header>
+        <div class="body" id="chat-body">
+          <div class="empty">还没有人说话</div>
+        </div>
+        <form id="chat-form">
+          <input id="chat-input" maxlength="60" placeholder="说点什么…（60 字以内）" />
+          <button class="primary" type="submit">发送</button>
+        </form>
+      </div>
+    </div>
+  </div>
+
+  <p class="footer-note">虚拟娱乐积分，不涉及任何赌博、充值或现金结算。</p>
+</div>
+
+<script src="js/config.js"></script>
+<script src="js/net.js"></script>
+<script src="js/room.js"></script>
+</body>
+</html>

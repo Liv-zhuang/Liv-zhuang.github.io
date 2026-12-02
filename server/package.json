@@ -1,0 +1,20 @@
+{
+  "name": "room-games-server",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "description": "虚拟娱乐积分房卡牌游戏服务端（无充值/提现/真实现金）",
+  "engines": {
+    "node": ">=18"
+  },
+  "scripts": {
+    "start": "node index.js",
+    "dev": "node --watch index.js"
+  },
+  "dependencies": {
+    "socket.io": "^4.8.4"
+  },
+  "devDependencies": {
+    "socket.io-client": "^4.8.4"
+  }
+}

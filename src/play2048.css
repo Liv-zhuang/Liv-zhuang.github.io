@@ -1,0 +1,184 @@
+/* 2048 动效：只动 transform / opacity，不触发布局，掉帧风险低。
+   注意：位移在外层 (.p2048-tile)，缩放动画在内层 (.p2048-tile-inner)，
+   否则 animation 的 transform 会把位移覆盖掉，方块会瞬间跳回左上角。 */
+
+.p2048-layer {
+  --p2048-gap: 8px;
+  position: absolute;
+  inset: 8px;
+  pointer-events: none;
+}
+
+.p2048-tile {
+  position: absolute;
+  top: 0;
+  left: 0;
+  width: calc((100% - 3 * var(--p2048-gap)) / 4);
+  height: calc((100% - 3 * var(--p2048-gap)) / 4);
+  container-type: inline-size;
+  will-change: transform;
+  transform: translate(
+    calc(var(--c) * (100% + var(--p2048-gap))),
+    calc(var(--r) * (100% + var(--p2048-gap)))
+  );
+  transition: transform 120ms cubic-bezier(0.22, 0.68, 0.3, 1);
+}
+
+/* 合并后被吃掉的两个来源方块：滑到终点就消失 */
+.p2048-tile--ghost {
+  transition:
+    transform 120ms cubic-bezier(0.22, 0.68, 0.3, 1),
+    opacity 90ms linear;
+}
+
+.p2048-tile-inner {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  border-radius: 9px;
+  font-weight: 900;
+  line-height: 1;
+  letter-spacing: -0.04em;
+  user-select: none;
+  box-shadow:
+    0 10px 22px -10px rgba(0, 0, 0, 0.75),
+    inset 0 1px 0 rgba(255, 255, 255, 0.28);
+  transition: background 160ms ease, color 160ms ease;
+}
+
+/* 合并弹一下：1 → 1.15 → 1，正弦式来回，不是生硬放大 */
+.p2048-tile-inner--pop {
+  animation: p2048-pop 170ms cubic-bezier(0.3, 0.7, 0.4, 1);
+}
+
+@keyframes p2048-pop {
+  0% {
+    transform: scale(1);
+  }
+  45% {
+    transform: scale(1.15);
+  }
+  100% {
+    transform: scale(1);
+  }
+}
+
+/* 新块登场：从 0.4 冒出，带过冲 */
+.p2048-tile-inner--spawn {
+  animation: p2048-spawn 185ms cubic-bezier(0.34, 1.56, 0.64, 1);
+}
+
+@keyframes p2048-spawn {
+  0% {
+    transform: scale(0.4);
+    opacity: 0.35;
+  }
+  100% {
+    transform: scale(1);
+    opacity: 1;
+  }
+}
+
+/* 里程碑（合成 128 及以上）：外圈亮一下 */
+.p2048-tile-inner--flash::after {
+  content: '';
+  position: absolute;
+  inset: -3px;
+  border-radius: 11px;
+  border: 2px solid rgba(255, 255, 255, 0.9);
+  animation: p2048-flash 460ms ease-out forwards;
+}
+
+@keyframes p2048-flash {
+  0% {
+    opacity: 0.95;
+    transform: scale(1);
+  }
+  100% {
+    opacity: 0;
+    transform: scale(1.22);
+  }
+}
+
+/* 飘分：+8 之类，上浮淡出 */
+.p2048-float {
+  position: absolute;
+  top: 0;
+  left: 0;
+  width: calc((100% - 3 * var(--p2048-gap)) / 4);
+  height: calc((100% - 3 * var(--p2048-gap)) / 4);
+  transform: translate(
+    calc(var(--c) * (100% + var(--p2048-gap))),
+    calc(var(--r) * (100% + var(--p2048-gap)))
+  );
+}
+
+.p2048-float-inner {
+  position: absolute;
+  top: 10%;
+  right: 8%;
+  font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  font-size: 14px;
+  font-weight: 800;
+  color: #fff;
+  text-shadow: 0 2px 8px rgba(0, 0, 0, 0.8);
+  animation: p2048-float 420ms ease-out forwards;
+}
+
+@keyframes p2048-float {
+  0% {
+    opacity: 0;
+    transform: translateY(6px) scale(0.9);
+  }
+  25% {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+  100% {
+    opacity: 0;
+    transform: translateY(-24px) scale(1);
+  }
+}
+
+/* 无效移动：棋盘轻微抖一下 */
+.p2048-board-shake {
+  animation: p2048-shake 240ms cubic-bezier(0.36, 0.07, 0.19, 0.97);
+}
+
+@keyframes p2048-shake {
+  0%,
+  100% {
+    transform: translateX(0);
+  }
+  20% {
+    transform: translateX(-3px);
+  }
+  40% {
+    transform: translateX(3px);
+  }
+  60% {
+    transform: translateX(-2px);
+  }
+  80% {
+    transform: translateX(2px);
+  }
+}
+
+/* 尊重系统「减弱动态效果」：全部关掉，只保留瞬时变化 */
+@media (prefers-reduced-motion: reduce) {
+  .p2048-tile,
+  .p2048-tile--ghost {
+    transition: none;
+  }
+  .p2048-tile-inner--pop,
+  .p2048-tile-inner--spawn,
+  .p2048-board-shake {
+    animation: none;
+  }
+  .p2048-tile-inner--flash::after,
+  .p2048-float-inner {
+    animation-duration: 1ms;
+  }
+}

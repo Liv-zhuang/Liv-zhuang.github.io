@@ -3,13 +3,25 @@ import { Box, Container, Flex, HStack, Input, Text, VStack } from '@chakra-ui/re
 import { useTranslation } from 'react-i18next'
 import Comments from '../components/Comments'
 import Footer from '../components/Footer'
-import { addRandomTile, hasWon, isGameOver, move, startBoard } from '../lib/game2048'
+import { hasWon, isGameOver } from '../lib/game2048'
 import { NAME_MAX, fetchScores, postScore } from '../lib/scores'
 import { HASH_HOME } from '../lib/route'
+import { isSoundOn, setSoundOn, sfxBump, sfxMerge, sfxMove, sfxWin } from '../lib/sfx'
+import { boardFromTiles, moveTiles, spawnTile, startTiles } from '../lib/tileBoard'
+import '../play2048.css'
 
 const BEST_KEY = 'liv2048.best'
 const NAME_KEY = 'liv2048.name'
 const SWIPE_THRESHOLD = 24
+const TRANSITION_MS = 120
+
+function prefersReducedMotion() {
+  try {
+    return window.matchMedia('(prefers-reduced-motion: reduce)').matches
+  } catch {
+    return false
+  }
+}
 
 // ── 游戏窗口的固定配色：刻意不跟随站点明暗主题 ──────────────────
 const G = {
@@ -102,6 +114,7 @@ function ChromeButton({ children, onClick, disabled, tone = 'quiet', label }) {
       onClick={onClick}
       disabled={disabled}
       aria-label={label}
+      title={label}
       fontFamily="mono"
       fontSize="2xs"
       px={tone === 'icon' ? 1.5 : 2.5}
@@ -127,7 +140,15 @@ function ChromeButton({ children, onClick, disabled, tone = 'quiet', label }) {
 export default function Play2048() {
   const { t } = useTranslation()
 
-  const [board, setBoard] = useState(() => startBoard())
+  const [tiles, setTiles] = useState(() => startTiles())
+  const [ghosts, setGhosts] = useState([])
+  const [popIds, setPopIds] = useState([])
+  const [spawnId, setSpawnId] = useState(null)
+  const [floats, setFloats] = useState([])
+  const [shake, setShake] = useState(false)
+  const [soundOn, setSoundOnState] = useState(() => isSoundOn())
+  const [canUndo, setCanUndo] = useState(false)
+  const [shownScore, setShownScore] = useState(0)
   const [score, setScore] = useState(0)
   const [best, setBest] = useState(() => Number(readLocal(BEST_KEY, '0')) || 0)
   const [status, setStatus] = useState('playing')
@@ -138,15 +159,67 @@ export default function Play2048() {
   const [scores, setScores] = useState([])
   const [scoresState, setScoresState] = useState('loading')
 
-  const boardRef = useRef(board)
+  const tilesRef = useRef(tiles)
+  const scoreRef = useRef(0)
+  const shownScoreRef = useRef(0)
+  const undoRef = useRef(null)
+  const animRef = useRef(false)
+  const settleSeq = useRef(0)
+  const timersRef = useRef([])
   const statusRef = useRef(status)
   const winRef = useRef(winShown)
   const helpRef = useRef(helpOpen)
   const touchStartRef = useRef(null)
 
+  const clearTimers = useCallback(() => {
+    timersRef.current.forEach((id) => window.clearTimeout(id))
+    timersRef.current = []
+  }, [])
+
+  const later = useCallback((fn, ms) => {
+    const id = window.setTimeout(fn, ms)
+    timersRef.current.push(id)
+    return id
+  }, [])
+
+  useEffect(() => () => clearTimers(), [clearTimers])
+
   useEffect(() => {
-    boardRef.current = board
-  }, [board])
+    tilesRef.current = tiles
+  }, [tiles])
+
+  // 得分滚动：数字从旧值滚到新值，不是瞬间跳
+  useEffect(() => {
+    const from = shownScoreRef.current
+    if (from === score) return undefined
+    if (prefersReducedMotion()) {
+      shownScoreRef.current = score
+      setShownScore(score)
+      return undefined
+    }
+    const start = performance.now()
+    let raf = 0
+    const step = () => {
+      // 夹住上下界：某些环境（含无头浏览器的虚拟时间）会出现 now < start，
+      // 不夹下界的话 (1 - p)³ 会算出天文数字，得分变成巨大的负数。
+      const p = Math.min(1, Math.max(0, (performance.now() - start) / 240))
+      const value = Math.round(from + (score - from) * (1 - Math.pow(1 - p, 3)))
+      shownScoreRef.current = value
+      setShownScore(value)
+      if (p < 1) raf = window.requestAnimationFrame(step)
+    }
+    raf = window.requestAnimationFrame(step)
+    // 兜底：万一 rAF 被节流/虚拟时间打乱，400ms 后强制对齐到真实得分
+    const safety = window.setTimeout(() => {
+      shownScoreRef.current = score
+      setShownScore(score)
+    }, 400)
+    return () => {
+      window.cancelAnimationFrame(raf)
+      window.clearTimeout(safety)
+    }
+  }, [score])
+
   useEffect(() => {
     statusRef.current = status
   }, [status])
@@ -181,24 +254,118 @@ export default function Play2048() {
     loadScores()
   }, [loadScores])
 
-  const play = useCallback((dir) => {
-    if (statusRef.current !== 'playing' || helpRef.current) return
-    const current = boardRef.current
-    const res = move(current, dir)
-    if (!res.moved) return
-    const next = addRandomTile(res.board)
-    boardRef.current = next
-    setBoard(next)
-    setScore((prev) => prev + res.gained)
-    if (!winRef.current && hasWon(next)) {
-      winRef.current = true
-      setWinShown(true)
-    }
-    if (isGameOver(next)) {
-      statusRef.current = 'over'
-      setStatus('over')
-    }
-  }, [])
+  // 一次移动分两段：
+  //   ① 阶段 A：存活方块滑到新位置，被吃掉的合并来源作为"残影"一起滑过去
+  //   ② 阶段 B（120ms 后）：残影消失、合并结果弹出、新方块冒出
+  const play = useCallback(
+    (dir) => {
+      if (statusRef.current !== 'playing' || helpRef.current) return
+      if (animRef.current) return
+
+      const current = tilesRef.current
+      const res = moveTiles(current, dir)
+
+      if (!res.moved) {
+        sfxBump()
+        if (!prefersReducedMotion()) {
+          setShake(true)
+          later(() => setShake(false), 280)
+        }
+        return
+      }
+
+      const reduce = prefersReducedMotion()
+      undoRef.current = { tiles: current.map((x) => ({ ...x })), score: scoreRef.current }
+      setCanUndo(true)
+      sfxMove()
+
+      animRef.current = true
+      setGhosts(res.ghosts)
+      setTiles(res.survivors)
+      tilesRef.current = res.survivors
+
+      const seq = settleSeq.current + 1
+      settleSeq.current = seq
+
+      const settle = () => {
+        if (settleSeq.current !== seq) return
+        const mergedTiles = [...res.survivors, ...res.merged]
+        const withSpawn = spawnTile(mergedTiles)
+        setGhosts([])
+        setTiles(withSpawn.tiles)
+        tilesRef.current = withSpawn.tiles
+        animRef.current = false
+
+        if (res.merged.length > 0) {
+          setPopIds(res.merged.map((x) => x.id))
+          later(() => setPopIds([]), 420)
+          const fx = res.merges.map((m, i) => ({
+            id: `${m.r}-${m.c}-${seq}-${i}`,
+            r: m.r,
+            c: m.c,
+            text: `+${m.value}`,
+          }))
+          setFloats(fx)
+          later(() => setFloats([]), 470)
+          sfxMerge(Math.max(...res.merges.map((m) => m.value)))
+        }
+
+        if (withSpawn.spawned) {
+          const id = withSpawn.spawned.id
+          setSpawnId(id)
+          later(() => setSpawnId(null), 420)
+        }
+
+        if (res.gained) {
+          scoreRef.current += res.gained
+          setScore(scoreRef.current)
+        }
+
+        const grid = boardFromTiles(withSpawn.tiles)
+        if (!winRef.current && hasWon(grid)) {
+          winRef.current = true
+          setWinShown(true)
+          sfxWin()
+        }
+        if (isGameOver(grid)) {
+          statusRef.current = 'over'
+          setStatus('over')
+        }
+      }
+
+      if (reduce) settle()
+      else later(settle, TRANSITION_MS)
+    },
+    [later],
+  )
+
+  // 撤销一步（只保留最近一步，回合结束/重开后失效）
+  const undo = useCallback(() => {
+    const snap = undoRef.current
+    if (!snap || animRef.current) return
+    clearTimers()
+    settleSeq.current += 1
+    animRef.current = false
+    setGhosts([])
+    setFloats([])
+    setPopIds([])
+    setSpawnId(null)
+    setShake(false)
+    setTiles(snap.tiles)
+    tilesRef.current = snap.tiles
+    scoreRef.current = snap.score
+    setScore(snap.score)
+    statusRef.current = 'playing'
+    setStatus('playing')
+    undoRef.current = null
+    setCanUndo(false)
+  }, [clearTimers])
+
+  const toggleSound = () => {
+    const next = !soundOn
+    setSoundOn(next)
+    setSoundOnState(next)
+  }
 
   useEffect(() => {
     const onKeyDown = (event) => {
@@ -208,6 +375,11 @@ export default function Play2048() {
       }
       const el = event.target
       if (el && (el.tagName === 'INPUT' || el.tagName === 'TEXTAREA' || el.isContentEditable)) return
+      if ((event.ctrlKey || event.metaKey) && event.key.toLowerCase() === 'z') {
+        event.preventDefault()
+        undo()
+        return
+      }
       const dir = KEY_MAP[event.key]
       if (!dir) return
       event.preventDefault()
@@ -215,19 +387,32 @@ export default function Play2048() {
     }
     window.addEventListener('keydown', onKeyDown)
     return () => window.removeEventListener('keydown', onKeyDown)
-  }, [play])
+  }, [play, undo])
 
   const restart = useCallback(() => {
-    const next = startBoard()
-    boardRef.current = next
+    clearTimers()
+    settleSeq.current += 1
+    animRef.current = false
+    const next = startTiles()
+    tilesRef.current = next
     statusRef.current = 'playing'
     winRef.current = false
-    setBoard(next)
+    undoRef.current = null
+    scoreRef.current = 0
+    shownScoreRef.current = 0
+    setTiles(next)
+    setGhosts([])
+    setFloats([])
+    setPopIds([])
+    setSpawnId(null)
+    setShake(false)
+    setCanUndo(false)
     setScore(0)
+    setShownScore(0)
     setStatus('playing')
     setWinShown(false)
     setSubmitState('idle')
-  }, [])
+  }, [clearTimers])
 
   const togglePause = () => {
     if (statusRef.current === 'playing') {
@@ -306,9 +491,17 @@ export default function Play2048() {
                   {t('play.score')}
                 </Text>
                 <Text fontFamily="mono" fontSize="sm" fontWeight={700} color={G.accent} lineHeight="1">
-                  {score}
+                  {shownScore}
                 </Text>
               </Flex>
+              <ChromeButton onClick={toggleSound} tone="icon" label={soundOn ? t('play.soundOff') : t('play.soundOn')}>
+                <Box as="span" opacity={soundOn ? 1 : 0.35} color={soundOn ? G.accent : G.text}>
+                  ♪
+                </Box>
+              </ChromeButton>
+              <ChromeButton onClick={undo} disabled={!canUndo} label={t('play.undo')}>
+                ↶
+              </ChromeButton>
               <ChromeButton onClick={togglePause} disabled={status === 'over'}>
                 {status === 'paused' ? t('play.resume') : t('play.pause')}
               </ChromeButton>
@@ -359,60 +552,58 @@ export default function Play2048() {
                 aria-label={t('play.boardLabel')}
                 onTouchStart={onTouchStart}
                 onTouchEnd={onTouchEnd}
-                display="grid"
-                gridTemplateColumns="repeat(4, 1fr)"
-                gap="8px"
-                aspectRatio="1 / 1"
+                position="relative"
                 p="8px"
                 bg="rgba(255,255,255,0.02)"
                 border="1px solid"
                 borderColor={G.cellBorder}
                 borderRadius="12px"
+                className={shake ? 'p2048-board-shake' : undefined}
                 sx={{ touchAction: 'pan-y' }}
               >
-                {board.map((row, r) =>
-                  row.map((value, c) => {
-                    const color = tileColor(value)
+                {/* 背景格子 */}
+                <Box display="grid" gridTemplateColumns="repeat(4, 1fr)" gap="8px" aspectRatio="1 / 1" aria-hidden="true">
+                  {Array.from({ length: 16 }, (_, i) => (
+                    <Box key={i} bg={G.cellBg} border="1px solid" borderColor={G.cellBorder} borderRadius="9px" />
+                  ))}
+                </Box>
+
+                {/* 方块层：绝对定位 + transform 位移，滑动才有补间 */}
+                <Box className="p2048-layer">
+                  {[...tiles, ...ghosts].map((tile) => {
+                    const color = tileColor(tile.value)
+                    const isGhost = tile.id.endsWith('-g')
+                    const popping = popIds.includes(tile.id)
+                    const classes = [
+                      'p2048-tile-inner',
+                      popping ? 'p2048-tile-inner--pop' : '',
+                      tile.id === spawnId ? 'p2048-tile-inner--spawn' : '',
+                      popping && tile.value >= 128 ? 'p2048-tile-inner--flash' : '',
+                    ]
+                      .filter(Boolean)
+                      .join(' ')
                     return (
-                      <Box
-                        key={`${r}-${c}`}
-                        position="relative"
-                        display="flex"
-                        alignItems="center"
-                        justifyContent="center"
-                        bg={G.cellBg}
-                        border="1px solid"
-                        borderColor={G.cellBorder}
-                        borderRadius="9px"
-                        sx={{ containerType: 'inline-size' }}
+                      <div
+                        key={tile.id}
+                        className={`p2048-tile${isGhost ? ' p2048-tile--ghost' : ''}`}
+                        style={{ '--r': tile.r, '--c': tile.c }}
                       >
-                        {value ? (
-                          <Flex
-                            position="absolute"
-                            inset="-1px"
-                            align="center"
-                            justify="center"
-                            bg={color.bg}
-                            color={color.ink}
-                            borderRadius="9px"
-                            fontFamily="mono"
-                            fontWeight={900}
-                            letterSpacing="-0.04em"
-                            fontSize={tileFontSize(value)}
-                            lineHeight="1"
-                            userSelect="none"
-                            sx={{
-                              boxShadow: '0 10px 22px -10px rgba(0,0,0,0.75), inset 0 1px 0 rgba(255,255,255,0.28)',
-                              transition: 'background 0.14s ease',
-                            }}
-                          >
-                            {value}
-                          </Flex>
-                        ) : null}
-                      </Box>
+                        <div
+                          className={classes}
+                          style={{ background: color.bg, color: color.ink, fontSize: tileFontSize(tile.value) }}
+                        >
+                          {tile.value}
+                        </div>
+                      </div>
                     )
-                  }),
-                )}
+                  })}
+
+                  {floats.map((f) => (
+                    <div key={f.id} className="p2048-float" style={{ '--r': f.r, '--c': f.c }} aria-hidden="true">
+                      <div className="p2048-float-inner">{f.text}</div>
+                    </div>
+                  ))}
+                </Box>
               </Box>
 
               <Flex align="center" justify="center" gap={2} mt={3} flexWrap="wrap">

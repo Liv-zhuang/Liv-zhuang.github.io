@@ -147,7 +147,6 @@ export default function Play2048() {
   const [floats, setFloats] = useState([])
   const [shake, setShake] = useState(false)
   const [soundOn, setSoundOnState] = useState(() => isSoundOn())
-  const [canUndo, setCanUndo] = useState(false)
   const [shownScore, setShownScore] = useState(0)
   const [score, setScore] = useState(0)
   const [best, setBest] = useState(() => Number(readLocal(BEST_KEY, '0')) || 0)
@@ -162,7 +161,6 @@ export default function Play2048() {
   const tilesRef = useRef(tiles)
   const scoreRef = useRef(0)
   const shownScoreRef = useRef(0)
-  const undoRef = useRef(null)
   const animRef = useRef(false)
   const settleSeq = useRef(0)
   const timersRef = useRef([])
@@ -275,8 +273,6 @@ export default function Play2048() {
       }
 
       const reduce = prefersReducedMotion()
-      undoRef.current = { tiles: current.map((x) => ({ ...x })), score: scoreRef.current }
-      setCanUndo(true)
       sfxMove()
 
       animRef.current = true
@@ -339,28 +335,6 @@ export default function Play2048() {
     [later],
   )
 
-  // 撤销一步（只保留最近一步，回合结束/重开后失效）
-  const undo = useCallback(() => {
-    const snap = undoRef.current
-    if (!snap || animRef.current) return
-    clearTimers()
-    settleSeq.current += 1
-    animRef.current = false
-    setGhosts([])
-    setFloats([])
-    setPopIds([])
-    setSpawnId(null)
-    setShake(false)
-    setTiles(snap.tiles)
-    tilesRef.current = snap.tiles
-    scoreRef.current = snap.score
-    setScore(snap.score)
-    statusRef.current = 'playing'
-    setStatus('playing')
-    undoRef.current = null
-    setCanUndo(false)
-  }, [clearTimers])
-
   const toggleSound = () => {
     const next = !soundOn
     setSoundOn(next)
@@ -375,11 +349,6 @@ export default function Play2048() {
       }
       const el = event.target
       if (el && (el.tagName === 'INPUT' || el.tagName === 'TEXTAREA' || el.isContentEditable)) return
-      if ((event.ctrlKey || event.metaKey) && event.key.toLowerCase() === 'z') {
-        event.preventDefault()
-        undo()
-        return
-      }
       const dir = KEY_MAP[event.key]
       if (!dir) return
       event.preventDefault()
@@ -387,7 +356,7 @@ export default function Play2048() {
     }
     window.addEventListener('keydown', onKeyDown)
     return () => window.removeEventListener('keydown', onKeyDown)
-  }, [play, undo])
+  }, [play])
 
   const restart = useCallback(() => {
     clearTimers()
@@ -397,7 +366,6 @@ export default function Play2048() {
     tilesRef.current = next
     statusRef.current = 'playing'
     winRef.current = false
-    undoRef.current = null
     scoreRef.current = 0
     shownScoreRef.current = 0
     setTiles(next)
@@ -406,7 +374,6 @@ export default function Play2048() {
     setPopIds([])
     setSpawnId(null)
     setShake(false)
-    setCanUndo(false)
     setScore(0)
     setShownScore(0)
     setStatus('playing')
@@ -498,9 +465,6 @@ export default function Play2048() {
                 <Box as="span" opacity={soundOn ? 1 : 0.35} color={soundOn ? G.accent : G.text}>
                   ♪
                 </Box>
-              </ChromeButton>
-              <ChromeButton onClick={undo} disabled={!canUndo} label={t('play.undo')}>
-                ↶
               </ChromeButton>
               <ChromeButton onClick={togglePause} disabled={status === 'over'}>
                 {status === 'paused' ? t('play.resume') : t('play.pause')}

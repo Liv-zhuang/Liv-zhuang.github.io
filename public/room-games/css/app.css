@@ -252,3 +252,149 @@ button.ghost { background: transparent; }
 .delta .minus { color: var(--err); }
 
 .footer-note { color: var(--muted); font-size: 11px; text-align: center; margin-top: 18px; line-height: 1.8; }
+
+/* ══════════════════════════════════════════════════════════
+   牌桌（斗地主）：dz- 前缀，避免和上面的面板样式冲突
+   ══════════════════════════════════════════════════════════ */
+:root{ --felt-1:#14351f; --felt-2:#0b2415; --felt-3:#071a10; --gold:#e8b45a; --ok:#5fb87a; --err:#e35d6a; }
+
+.dz-topbar{display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin-bottom:10px;font-size:12px}
+.dz-chip{background:rgba(255,255,255,.06);border:1px solid var(--line);border-radius:7px;padding:5px 9px;color:var(--muted)}
+.dz-chip b{color:var(--text);font-size:13px}
+.dz-chip.accent{border-color:var(--accent);color:var(--accent)}
+
+/* 倍数：顶栏，带构成明细 */
+.dz-mult{display:flex;align-items:center;gap:8px;padding:4px 10px;border-radius:7px;
+  background:rgba(232,180,90,.1);border:1px solid rgba(232,180,90,.5)}
+.dz-mult .cap{font-size:10px;color:var(--muted)}
+.dz-mult .val{font-size:16px;font-weight:800;color:var(--gold);line-height:1}
+.dz-mult .detail{font-size:10px;color:var(--muted);border-left:1px solid rgba(255,255,255,.14);padding-left:8px}
+.dz-mult .detail i{font-style:normal;color:var(--text)}
+
+/* 积分板 */
+.dz-scores{display:flex;gap:6px;flex-wrap:wrap}
+.dz-score{display:flex;align-items:center;gap:6px;padding:4px 9px;border-radius:7px;
+  background:rgba(255,255,255,.05);border:1px solid var(--line);font-size:11.5px}
+.dz-score .nm{color:var(--text);max-width:78px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.dz-score .wl{color:var(--muted);font-size:10.5px}
+.dz-score .pt{font-weight:800;font-size:12.5px}
+.dz-score.me{border-color:var(--accent);background:rgba(228,116,74,.12)}
+.dz-score.landlord .nm::before{content:"👑 ";font-size:10px}
+.up{color:var(--ok)} .down{color:var(--err)}
+
+/* 牌桌 */
+.dz-table{position:relative;width:100%;height:min(64vh,520px);min-height:420px;
+  border-radius:50%/32%;
+  background:radial-gradient(80% 60% at 50% 45%, var(--felt-1) 0%, var(--felt-2) 62%, var(--felt-3) 100%);
+  border:2px solid rgba(255,255,255,.08);
+  box-shadow:inset 0 0 120px rgba(0,0,0,.55), 0 30px 60px -30px rgba(0,0,0,.9);
+  overflow:hidden}
+.dz-table::after{content:"";position:absolute;inset:14px;border-radius:50%/34%;border:1px dashed rgba(255,255,255,.07);pointer-events:none}
+
+.dz-bottom{position:absolute;left:50%;top:10px;transform:translateX(-50%);display:flex;gap:5px;align-items:center}
+.dz-bottom .lbl{font-size:10.5px;color:var(--muted);margin-right:4px}
+.dz-back{width:22px;height:31px;border-radius:4px;border:1px solid rgba(255,255,255,.22);
+  background:repeating-linear-gradient(45deg,#26324a,#26324a 3px,#2f3e5c 3px,#2f3e5c 6px)}
+
+/* 座位 */
+.dz-seat{position:absolute;display:flex;flex-direction:column;align-items:center;gap:6px;width:140px}
+.dz-seat.left{left:16px;top:42%}
+.dz-seat.right{right:16px;top:42%}
+.dz-avatar{width:50px;height:50px;border-radius:50%;display:flex;align-items:center;justify-content:center;
+  font-size:15px;font-weight:800;background:#243b2c;border:2px solid rgba(255,255,255,.16);color:#cfe7d6}
+.dz-seat.is-landlord .dz-avatar{border-color:var(--gold);box-shadow:0 0 0 3px rgba(232,180,90,.18)}
+.dz-seat.is-active .dz-avatar{border-color:var(--ok);box-shadow:0 0 0 3px rgba(95,184,122,.2)}
+.dz-name{font-size:12px;display:flex;align-items:center;gap:5px;justify-content:center;max-width:130px}
+.dz-name span.txt{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.dz-tag{font-size:9.5px;padding:1px 5px;border-radius:4px;border:1px solid var(--line);color:var(--muted)}
+.dz-tag.landlord{color:var(--gold);border-color:rgba(232,180,90,.5)}
+.dz-tag.bot{color:#8fd3a6;border-color:rgba(143,211,166,.4)}
+.dz-count{font-size:11px;color:var(--muted);background:rgba(0,0,0,.35);border:1px solid var(--line);border-radius:20px;padding:2px 8px}
+
+.dz-backs{display:flex;height:38px;align-items:center}
+.dz-backs .bk{width:24px;height:34px;border-radius:5px;margin-left:-14px;
+  background:repeating-linear-gradient(45deg,#26324a,#26324a 3px,#2f3e5c 3px,#2f3e5c 6px);
+  border:1px solid rgba(255,255,255,.22);box-shadow:0 2px 4px rgba(0,0,0,.4)}
+.dz-backs .bk:first-child{margin-left:0}
+
+/* 中间出牌区 */
+.dz-center{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);display:flex;flex-direction:column;
+  align-items:center;gap:8px;min-width:240px}
+.dz-center .who{font-size:11.5px;color:var(--muted)}
+.dz-play{display:flex;justify-content:center;gap:6px;min-height:80px;align-items:center}
+.dz-center .empty{color:rgba(255,255,255,.25);font-size:12px;border:1px dashed rgba(255,255,255,.18);
+  border-radius:10px;padding:16px 24px}
+
+/* 气泡 */
+.dz-bubble{position:absolute;padding:6px 12px;border-radius:12px;font-size:12.5px;font-weight:700;
+  background:#f4efe3;color:#1a1510;white-space:nowrap;box-shadow:0 8px 20px -8px rgba(0,0,0,.8);z-index:4}
+.dz-bubble::after{content:"";position:absolute;border:6px solid transparent}
+.dz-bubble.left{left:150px;top:calc(42% - 4px)}
+.dz-bubble.left::after{left:-11px;top:50%;margin-top:-6px;border-right-color:#f4efe3}
+.dz-bubble.right{right:150px;top:calc(42% - 4px)}
+.dz-bubble.right::after{right:-11px;top:50%;margin-top:-6px;border-left-color:#f4efe3}
+.dz-bubble.me{left:50%;bottom:132px;transform:translateX(-50%)}
+.dz-bubble.me::after{left:50%;bottom:-11px;margin-left:-6px;border-top-color:#f4efe3}
+.dz-bubble.danger{background:var(--err);color:#fff}
+.dz-bubble.danger::after{border-right-color:var(--err)}
+.dz-bubble.me.danger::after{border-top-color:var(--err);border-right-color:transparent}
+.dz-bubble.gold{background:var(--gold);color:#2b1d07}
+.dz-bubble.me.gold::after{border-top-color:var(--gold);border-right-color:transparent}
+
+/* 我的区域 */
+.dz-me{position:absolute;left:0;right:0;bottom:10px;display:flex;flex-direction:column;align-items:center;gap:6px;z-index:2}
+.dz-tools{display:flex;gap:6px;align-items:center;font-size:10.5px;color:var(--muted)}
+.dz-tools button{padding:3px 10px;font-size:11px;border-radius:6px}
+
+/* 手牌：注意 overflow-x:auto 会裁垂直方向，抬牌必须落在 padding 里 */
+.dz-hand{display:flex;justify-content:center;align-items:flex-end;padding:24px 10px 10px;max-width:100%;overflow-x:auto}
+.dz-hand .dz-card{margin-left:-14px}
+.dz-hand .dz-card:first-child{margin-left:0}
+
+.dz-card{position:relative;width:54px;height:76px;border-radius:7px;background:#fbf7ee;color:#241c14;
+  border:1px solid rgba(0,0,0,.35);flex:0 0 auto;cursor:pointer;display:flex;flex-direction:column;
+  align-items:center;justify-content:flex-start;padding-top:4px;box-shadow:0 4px 10px -4px rgba(0,0,0,.6);
+  transition:transform .12s ease, box-shadow .12s ease;user-select:none;z-index:1}
+.dz-card .r{font-size:16px;font-weight:800;line-height:1}
+.dz-card .s{font-size:11px;line-height:1;margin-top:2px}
+.dz-card.red{color:#c0393f}
+.dz-card.joker{background:#fff3d6}
+.dz-hand .dz-card:hover{z-index:4}
+.dz-hand .dz-card.picked{z-index:5;transform:translateY(-16px);
+  box-shadow:0 10px 18px -6px rgba(0,0,0,.7), 0 0 0 2px var(--gold) inset}
+.dz-card.play{width:48px;height:68px;cursor:default;margin-left:0;z-index:1}
+.dz-card.play .r{font-size:15px}
+
+/* 操作栏 */
+.dz-actions{display:flex;gap:8px;align-items:center;min-height:36px}
+.dz-actions button{padding:7px 16px;border-radius:20px;font-size:12.5px}
+.dz-actions .gold{background:var(--gold);border-color:var(--gold);color:#2b1d07;font-weight:800}
+
+/* 逐局战绩 */
+.dz-history{margin-top:10px;border:1px solid var(--line);border-radius:10px;background:rgba(255,255,255,.03);overflow:hidden}
+.dz-history header{display:flex;align-items:center;gap:8px;padding:8px 12px;cursor:pointer;font-size:12px;color:var(--muted)}
+.dz-history header b{color:var(--text)}
+.dz-history header .grow{flex:1}
+.dz-history .body{display:none;padding:0 12px 10px}
+.dz-history.open .body{display:block}
+.dz-history table{width:100%;border-collapse:collapse;font-size:11.5px}
+.dz-history th,.dz-history td{padding:6px 8px;text-align:left;border-bottom:1px solid rgba(255,255,255,.06)}
+.dz-history th{color:var(--muted);font-weight:600;font-size:10.5px}
+.dz-history td.num,.dz-history th.num{text-align:right}
+
+/* 结算弹窗里的表 */
+.dz-settle-table{width:100%;border-collapse:collapse;margin:6px 0;font-size:12px}
+.dz-settle-table th,.dz-settle-table td{padding:8px 6px;text-align:left;border-bottom:1px solid rgba(255,255,255,.08)}
+.dz-settle-table th{color:var(--muted);font-size:10.5px;font-weight:600}
+.dz-settle-table td.num{text-align:right;font-weight:700}
+.dz-settle-table tr.me td{background:rgba(228,116,74,.1)}
+
+@media (max-width:760px){
+  .dz-table{min-height:400px;border-radius:24px}
+  .dz-seat{width:98px}.dz-seat.left{left:4px}.dz-seat.right{right:4px}
+  .dz-bubble.left{left:98px}.dz-bubble.right{right:98px}
+  .dz-card{width:40px;height:58px}
+  .dz-card .r{font-size:13px}
+  .dz-backs .bk{width:17px;height:24px;margin-left:-10px}
+  .dz-mult .detail{display:none}
+}

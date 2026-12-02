@@ -69,6 +69,12 @@ function snapshot(room, viewer) {
     spectators: room.spectators.map((s) => ({ name: s.name, online: s.online })),
     chat: room.chat.slice(-40),
     state: room.state ? game.publicState(room, room.state, viewer) : null,
+    // 结算投票进度（游戏里每人同意一次）
+    settle: {
+      votes: room.settleVotes ? room.settleVotes.size : 0,
+      needed: room.seats.filter((s) => s.playerId && !s.isBot).length || 1,
+      agreed: room.settleVotes ? [...room.settleVotes] : [],
+    },
     viewer,
   }
 }
@@ -210,8 +216,33 @@ io.on('connection', (socket) => {
     room.state = game.createState(room)
     game.start(room, room.state)
     room.phase = 'playing'
+    room.settleVotes = new Set() // 新一局，投票清零
     ack && ack({ ok: true })
     afterChange(room)
+  })
+
+  // 结算投票：房间内每位真人玩家各同意一次，集齐就立刻结算
+  socket.on('match:vote-settle', (_, ack) => {
+    const room = manager.get(socket.data.roomCode)
+    if (!room) return ack && ack({ ok: false, error: 'no-room' })
+    const seat = room.seats.find((s) => s.playerId === socket.data.playerId)
+    if (!seat) return ack && ack({ ok: false, error: 'not-a-player' })
+
+    if (!room.settleVotes) room.settleVotes = new Set()
+    room.settleVotes.add(seat.index)
+
+    const needed = room.seats.filter((s) => s.playerId && !s.isBot).length || 1
+    const agreedAll = room.settleVotes.size >= needed
+    if (agreedAll) {
+      room.phase = 'over'
+      room.lastActive = Date.now()
+      io.to(`room:${room.code}`).emit('match:settled', {
+        votes: room.settleVotes.size,
+        needed,
+      })
+    }
+    ack && ack({ ok: true, votes: room.settleVotes.size, needed, settled: agreedAll })
+    pushRoom(room)
   })
 
   socket.on('chat:send', (payload = {}) => {

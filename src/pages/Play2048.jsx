@@ -5,7 +5,8 @@ import Comments from '../components/Comments'
 import Footer from '../components/Footer'
 import { hasWon, isGameOver } from '../lib/game2048'
 import { NAME_MAX, fetchScores, postScore } from '../lib/scores'
-import { HASH_HOME } from '../lib/route'
+import { HASH_GAMES } from '../lib/route'
+import { G, tileColor } from '../lib/gameTheme'
 import { isSoundOn, setSoundOn, sfxBump, sfxMerge, sfxMove, sfxWin } from '../lib/sfx'
 import { boardFromTiles, moveTiles, spawnTile, startTiles } from '../lib/tileBoard'
 import '../play2048.css'
@@ -23,43 +24,7 @@ function prefersReducedMotion() {
   }
 }
 
-// ── 游戏窗口的固定配色：刻意不跟随站点明暗主题 ──────────────────
-const G = {
-  bar: 'linear-gradient(180deg, #1d1828 0%, #15111e 100%)',
-  barBorder: 'rgba(255,255,255,0.10)',
-  toolbar: '#100d17',
-  stage: '#0a0910',
-  shellBorder: 'rgba(255,255,255,0.14)',
-  text: '#f3ece2',
-  muted: 'rgba(243,236,226,0.52)',
-  accent: '#e4744a',
-  cellBg: 'rgba(255,255,255,0.045)',
-  cellBorder: 'rgba(255,255,255,0.07)',
-  panel: '#14111c',
-}
-
-// 抽象色板：数字越大越冷越深（固定值，不随主题变）
-const TILE_COLORS = [
-  '#f6ead2',
-  '#f8dca8',
-  '#f7c078',
-  '#f2a05c',
-  '#ec7f58',
-  '#e05d68',
-  '#c74a95',
-  '#a04abf',
-  '#7250d4',
-  '#4278dc',
-  '#1f9fb4',
-  '#38b96c',
-]
-
-function tileColor(value) {
-  if (!value) return null
-  const step = Math.log2(value)
-  const index = Math.min(Math.max(step - 1, 0), TILE_COLORS.length - 1)
-  return { bg: TILE_COLORS[index], ink: index <= 4 ? '#241c14' : '#fdf8f0' }
-}
+// ── 游戏窗口配色与方块色板已抽到 src/lib/gameTheme.js（广场共用） ──
 
 // 字号自适应：按格子的宽度（cqw = 容器宽度的百分比）来定，
 // 位数越少字越大，位数越多字越小，永远贴合方块。
@@ -477,7 +442,7 @@ export default function Play2048() {
               </ChromeButton>
               <Box
                 as="a"
-                href={HASH_HOME}
+                href={HASH_GAMES}
                 aria-label={t('play.closeWindow')}
                 title={t('play.closeWindow')}
                 fontFamily="mono"

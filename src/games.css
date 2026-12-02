@@ -1,0 +1,351 @@
+/* 游戏广场：延续 2048 游戏窗口的深色外观。
+   只动 transform / opacity 做反馈，不触发布局。 */
+
+.gp-wrap {
+  width: 100%;
+  max-width: 940px;
+  margin: 0 auto;
+}
+
+/* ── 窗口壳 ───────────────────────────────────────── */
+.gp-win {
+  border: 1px solid rgba(255, 255, 255, 0.14);
+  border-radius: 14px;
+  overflow: hidden;
+  background: #14111c;
+  box-shadow: 0 28px 64px -24px rgba(0, 0, 0, 0.85);
+}
+
+.gp-win__bar {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 10px 16px;
+  background: linear-gradient(180deg, #1d1828 0%, #15111e 100%);
+  border-bottom: 1px solid rgba(255, 255, 255, 0.1);
+}
+
+.gp-lights {
+  display: flex;
+  gap: 6px;
+}
+.gp-lights i {
+  width: 9px;
+  height: 9px;
+  border-radius: 50%;
+  display: block;
+}
+
+.gp-title {
+  font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  font-size: 12.5px;
+  font-weight: 600;
+  color: #f3ece2;
+  margin: 0;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.gp-count {
+  font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  font-size: 11px;
+  color: rgba(243, 236, 226, 0.52);
+  letter-spacing: 0.08em;
+  white-space: nowrap;
+}
+.gp-count b {
+  color: #e4744a;
+  font-size: 13px;
+}
+
+.gp-close {
+  font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  font-size: 13px;
+  line-height: 1;
+  padding: 5px 9px;
+  border-radius: 6px;
+  border: 1px solid rgba(255, 255, 255, 0.22);
+  background: rgba(255, 255, 255, 0.04);
+  color: rgba(243, 236, 226, 0.52);
+  text-decoration: none;
+  transition: color 120ms ease, background 120ms ease, border-color 120ms ease;
+}
+.gp-close:hover {
+  color: #f3ece2;
+  background: rgba(255, 255, 255, 0.1);
+  border-color: rgba(255, 255, 255, 0.42);
+  text-decoration: none;
+}
+
+.gp-strip {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 6px 16px;
+  background: #100d17;
+  border-bottom: 1px solid rgba(255, 255, 255, 0.1);
+  font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  font-size: 11px;
+  color: rgba(243, 236, 226, 0.52);
+}
+.gp-strip b {
+  color: rgba(243, 236, 226, 0.72);
+  font-weight: 600;
+}
+
+/* ── 舞台 ─────────────────────────────────────────── */
+.gp-stage {
+  padding: 22px;
+  background: #0a0910;
+}
+
+.gp-lead {
+  margin: 0 0 22px;
+  font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  font-size: 13px;
+  line-height: 1.75;
+  color: rgba(243, 236, 226, 0.72);
+}
+
+/* ── 卡片网格 ─────────────────────────────────────── */
+.gp-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 12px;
+}
+
+.gp-card {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  padding: 12px;
+  border-radius: 12px;
+  border: 1px solid rgba(255, 255, 255, 0.1);
+  background: #1a1624;
+  color: inherit;
+  text-align: left;
+  font: inherit;
+  cursor: pointer;
+  text-decoration: none;
+  transition:
+    transform 200ms cubic-bezier(0.22, 0.68, 0.3, 1),
+    border-color 200ms cubic-bezier(0.22, 0.68, 0.3, 1),
+    background 200ms cubic-bezier(0.22, 0.68, 0.3, 1),
+    box-shadow 200ms cubic-bezier(0.22, 0.68, 0.3, 1);
+}
+
+.gp-card:hover {
+  background: #212030;
+  border-color: rgba(255, 255, 255, 0.22);
+  transform: translateY(-2px);
+  box-shadow: 0 10px 22px -12px rgba(0, 0, 0, 0.7);
+}
+
+/* 可玩：暖橙描边 + 光晕，视觉上"活着" */
+.gp-card--live {
+  border-color: rgba(228, 116, 74, 0.42);
+  background: linear-gradient(160deg, rgba(228, 116, 74, 0.14) 0%, #1a1624 42%);
+}
+.gp-card--live:hover {
+  border-color: #e4744a;
+  box-shadow: 0 12px 30px -14px rgba(228, 116, 74, 0.55);
+}
+
+/* 即将上线：降饱和，且不位移（明确不可玩） */
+.gp-card--soon {
+  cursor: default;
+  opacity: 0.88;
+}
+.gp-card--soon:hover {
+  transform: none;
+  box-shadow: none;
+  background: #1a1624;
+  border-color: rgba(255, 255, 255, 0.1);
+}
+.gp-card--soon .gp-art {
+  filter: saturate(0.7);
+}
+
+/* 邀请卡 */
+.gp-card--ask {
+  border-style: dashed;
+  background: transparent;
+  opacity: 0.92;
+}
+.gp-card--ask:hover {
+  border-color: rgba(228, 116, 74, 0.42);
+  background: rgba(228, 116, 74, 0.05);
+  box-shadow: none;
+}
+
+/* ── 插图区 ───────────────────────────────────────── */
+.gp-art {
+  height: 86px;
+  border-radius: 9px;
+  background: #0d0b13;
+  border: 1px solid rgba(255, 255, 255, 0.07);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  overflow: hidden;
+}
+.gp-art svg {
+  width: 100%;
+  height: 100%;
+  display: block;
+}
+
+.gp-art--ask {
+  border-style: dashed;
+  background: transparent;
+  color: #e4744a;
+  font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  font-size: 30px;
+  font-weight: 300;
+  line-height: 1;
+}
+
+.gp-art__num {
+  font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  font-size: 10.5px;
+  font-weight: 800;
+  letter-spacing: -0.04em;
+}
+.gp-art__num--big {
+  font-size: 20px;
+  letter-spacing: -0.05em;
+}
+
+/* ── 卡片文字 ─────────────────────────────────────── */
+.gp-head {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.gp-name {
+  margin: 0;
+  font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  font-size: 14px;
+  font-weight: 700;
+  color: #f3ece2;
+  letter-spacing: -0.01em;
+}
+
+.gp-desc {
+  margin: 0;
+  font-size: 12px;
+  line-height: 1.65;
+  color: rgba(243, 236, 226, 0.52);
+}
+
+.gp-foot {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  margin-top: auto;
+  padding-top: 8px;
+  border-top: 1px solid rgba(255, 255, 255, 0.07);
+  font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  font-size: 10.5px;
+  color: rgba(243, 236, 226, 0.34);
+}
+.gp-foot b {
+  color: rgba(243, 236, 226, 0.72);
+  font-weight: 700;
+}
+
+.gp-go {
+  color: rgba(243, 236, 226, 0.52);
+  transition: color 120ms ease;
+}
+.gp-card:hover .gp-go {
+  color: #e4744a;
+}
+.gp-card--soon:hover .gp-go {
+  color: rgba(243, 236, 226, 0.52);
+}
+
+/* ── 标签 ─────────────────────────────────────────── */
+.gp-tag {
+  font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  font-size: 9.5px;
+  font-weight: 700;
+  letter-spacing: 0.06em;
+  padding: 2px 6px;
+  border-radius: 4px;
+  white-space: nowrap;
+}
+.gp-tag--live {
+  color: #5fb87a;
+  background: rgba(95, 184, 122, 0.14);
+  border: 1px solid rgba(95, 184, 122, 0.34);
+}
+.gp-tag--soon {
+  color: #e8b45a;
+  background: rgba(232, 180, 90, 0.12);
+  border: 1px solid rgba(232, 180, 90, 0.3);
+}
+
+/* ── 底部说明 + toast ─────────────────────────────── */
+.gp-hint {
+  margin: 16px 0 0;
+  font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  font-size: 10.5px;
+  line-height: 1.7;
+  color: rgba(243, 236, 226, 0.34);
+}
+
+.gp-toast {
+  margin: 12px 0 0;
+  min-height: 18px;
+  font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  font-size: 11.5px;
+  color: #e4744a;
+  text-align: center;
+  opacity: 0;
+  transform: translateY(4px);
+  transition: opacity 200ms ease, transform 200ms ease;
+}
+.gp-toast.is-on {
+  opacity: 1;
+  transform: translateY(0);
+}
+
+/* ── 响应式 ───────────────────────────────────────── */
+@media (max-width: 720px) {
+  .gp-grid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .gp-stage {
+    padding: 16px;
+  }
+  .gp-count {
+    display: none;
+  }
+  .gp-art {
+    height: 72px;
+  }
+}
+
+@media (max-width: 420px) {
+  .gp-title {
+    font-size: 11px;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .gp-card,
+  .gp-go,
+  .gp-close,
+  .gp-toast {
+    transition: none;
+  }
+  .gp-card:hover {
+    transform: none;
+  }
+}

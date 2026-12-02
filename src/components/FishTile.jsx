@@ -1,13 +1,15 @@
 import { Link, Text } from '@chakra-ui/react'
-import { HASH_PLAY } from '../lib/route'
+import { useTranslation } from 'react-i18next'
+import { HASH_GAMES } from '../lib/route'
 
-// 首页彩蛋：一个小方块，里面是一条线条画的鱼。点进去是 2048。
+// 首页彩蛋：一个小方块，里面是一条线条画的鱼。点进去是游戏广场。
 export default function FishTile() {
+  const { t } = useTranslation()
   return (
     <Link
-      href={HASH_PLAY}
-      aria-label="2048"
-      title="2048"
+      href={HASH_GAMES}
+      aria-label={t('games.entryLabel')}
+      title={t('games.entryLabel')}
       display="inline-flex"
       alignItems="center"
       justifyContent="center"
@@ -30,7 +32,7 @@ export default function FishTile() {
       _focusVisible={{ outline: '2px solid var(--accent-color)', outlineOffset: '2px' }}
     >
       <Text as="span" srOnly>
-        2048
+        {t('games.entryLabel')}
       </Text>
       <svg viewBox="0 0 36 28" width="30" height="24" fill="none" aria-hidden="true">
         <path

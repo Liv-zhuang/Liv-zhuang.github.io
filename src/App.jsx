@@ -3,6 +3,7 @@ import Navbar from './components/Navbar'
 import ParticleLanding from './pages/ParticleLanding'
 import AboutPage from './pages/AboutPage'
 import JobsPage from './pages/JobsPage'
+import GamesPage from './pages/GamesPage'
 import Play2048 from './pages/Play2048'
 import { useRoute } from './lib/route'
 
@@ -15,6 +16,7 @@ export default function App() {
       {route === 'home' && <ParticleLanding />}
       {route === 'about' && <AboutPage />}
       {route === 'jobs' && <JobsPage />}
+      {route === 'games' && <GamesPage />}
       {route === 'play' && <Play2048 />}
     </Box>
   )

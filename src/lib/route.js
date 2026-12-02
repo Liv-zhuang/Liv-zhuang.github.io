@@ -5,6 +5,7 @@ import { useEffect, useState } from 'react'
 export const HASH_HOME = '#/'
 export const HASH_ABOUT = '#/about'
 export const HASH_JOBS = '#/jobs'
+export const HASH_GAMES = '#/games'
 export const HASH_PLAY = '#/play'
 
 // 「关于我」页内的锚点，不能当作页面切换处理，否则会把用户踢回首页。
@@ -19,12 +20,13 @@ function pathOf(hash) {
   return raw.startsWith('#') ? raw.slice(1) : raw
 }
 
-// 返回 'home' | 'about' | 'jobs'，锚点等非页面 hash 返回 null（表示保持当前视图）。
+// 返回 'home' | 'about' | 'jobs' | 'games' | 'play'，锚点等非页面 hash 返回 null（表示保持当前视图）。
 export function parseRoute(hash) {
   const path = pathOf(hash)
   if (path === '' || path === '/') return 'home'
   if (path === '/about') return 'about'
   if (path === '/jobs') return 'jobs'
+  if (path === '/games') return 'games'
   if (path === '/play') return 'play'
   return null
 }

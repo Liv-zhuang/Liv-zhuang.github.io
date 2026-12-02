@@ -197,6 +197,20 @@ async function handleCommentAdmin(request, env) {
     return json({ ok: true, id, nickname })
   }
 
+  if (action === 'edit') {
+    const bodyText = cleanMultiline(body.body, COMMENT_MAX_BODY)
+    if (!bodyText) return json({ ok: false, error: 'empty-body' }, 400)
+    try {
+      await env.KV.put(id, current.value || '', {
+        metadata: { ...meta, body: bodyText },
+        expirationTtl: COMMENT_TTL,
+      })
+    } catch (e) {
+      return json({ ok: false, error: 'storage' }, 500)
+    }
+    return json({ ok: true, id })
+  }
+
   if (action === 'delete') {
     try {
       await env.KV.delete(id)

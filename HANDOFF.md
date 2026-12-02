@@ -321,6 +321,21 @@ src/
 - 未部署时排行榜显示「排行榜待部署」，提交会明确提示未送达，**不会假装上榜**。
 - ⚠️ `/comments` 与 `/scores` 是**同一次部署**上线的，部署后两者一起生效。
 
+### 游戏广场（`#/games`）
+
+首页右下角那个线描鱼小方块（`FishTile`）原来直接进 2048，现在改成进**游戏广场**；2048 只是广场里的一个游戏。
+
+- 路由：`route.js` 加了 `HASH_GAMES = '#/games'`、`parseRoute` 加了 `games` 分支，`App.jsx` 渲染 `GamesPage`。
+- 页面：`src/pages/GamesPage.jsx` + `src/components/GameCard.jsx` + `src/games.css`（类名统一 `gp-` 前缀，避免和 Chakra 冲突）。
+- **游戏清单只改 `src/lib/games.js`**：加一条 `{ id, name, desc, status }`；做完把 `status: 'soon'` 改成 `'live'` 并补 `href`。广场布局会自适应，不用改页面。
+- 当前清单：**2048（live） / 扫雷（soon） / 数独（soon）**，外加一张「想玩别的？」邀请卡。
+  ⚠️ **用户明确不要五子棋**，别再加回来。
+- **诚实原则（硬约束）**：`status !== 'live'` 的卡片一律不可点，渲染成 `<button>` 并弹「还在做」提示；只有 live 卡是 `<a>` 真链接。不要给未完成的游戏造入口或假成绩。
+- 2048 卡片的「最高分」来自已有的 `fetchScores()`（取全部里最大值），**取不到显示 `—`**，不写死。
+- 配色复用 2048 那一套：已抽到 **`src/lib/gameTheme.js`**（`G` / `TILE_COLORS` / `tileColor`），2048 和广场都从这里取，改色只改这一个文件。广场窗口在明暗主题下**都保持深色**（和 2048 一致）。
+- 导航层级：首页（鱼块）→ 广场 → 2048；**2048 窗口的 × 现在回广场**（`HASH_GAMES`），广场的 × 回首页。
+- 未部署 Worker 时最高分显示 `—`，不影响广场本身。
+
 **构建环境变化**：文档第 4 节的便携 Node 目录已被清空（只剩 `node_modules`，没有 `node.exe`）。现在用 DSH 自带 Node 直接跑 vite：
 
 ```powershell

@@ -26,6 +26,15 @@
     return loading
   }
 
+  // Render / Railway 免费实例会休眠：先打一次 /health 把它叫醒，再连 socket
+  function warmup() {
+    const base = serverBase()
+    if (!base) return Promise.resolve()
+    return fetch(base + '/health', { cache: 'no-store' })
+      .then((r) => r.ok)
+      .catch(() => false)
+  }
+
   window.Net = {
     configured: () => Boolean(serverBase()),
 
@@ -36,9 +45,18 @@
         socket.connect()
         return socket
       }
-      socket = window.io(serverBase(), { transports: ['websocket', 'polling'] })
+
+      await warmup() // 冷启动时这一步会等十几秒，值得
+
+      socket = window.io(serverBase(), {
+        transports: ['websocket', 'polling'],
+        reconnection: true,
+        reconnectionDelay: 1000,
+        reconnectionAttempts: 10,
+      })
       await new Promise((resolve, reject) => {
-        const t = setTimeout(() => reject(new Error('connect-timeout')), 8000)
+        // 免费实例首次唤醒可能要 30 秒，给足时间
+        const t = setTimeout(() => reject(new Error('connect-timeout')), 25000)
         socket.once('connect', () => {
           clearTimeout(t)
           resolve()

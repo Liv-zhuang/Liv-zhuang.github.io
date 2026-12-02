@@ -5,6 +5,19 @@ import { isWorkerConfigured, workerUrl } from './workerApi'
 
 export const isCommentsConfigured = isWorkerConfigured
 
+function normalizeComment(raw) {
+  if (!raw || typeof raw !== 'object') return null
+  const body = typeof raw.body === 'string' ? raw.body : ''
+  if (!body) return null
+  return {
+    id: typeof raw.id === 'string' && raw.id ? raw.id : `local-${raw.ts || 0}`,
+    nickname: typeof raw.nickname === 'string' ? raw.nickname : '',
+    body,
+    ts: Number(raw.ts) || 0,
+    parentId: typeof raw.parentId === 'string' && raw.parentId ? raw.parentId : null,
+  }
+}
+
 export async function fetchComments(page) {
   if (!isWorkerConfigured()) return { ok: false, code: 'not-configured' }
   try {
@@ -14,25 +27,31 @@ export async function fetchComments(page) {
     if (res.status === 404) return { ok: false, code: 'not-deployed' }
     if (!res.ok) return { ok: false, code: 'network' }
     const data = await res.json()
-    return { ok: true, comments: Array.isArray(data.comments) ? data.comments : [] }
+    const list = Array.isArray(data.comments) ? data.comments : []
+    return { ok: true, comments: list.map(normalizeComment).filter(Boolean) }
   } catch {
     return { ok: false, code: 'network' }
   }
 }
 
-export async function postComment({ page, nickname, body }) {
+export async function postComment({ page, nickname, body, parentId }) {
   if (!isWorkerConfigured()) return { ok: false, code: 'not-configured' }
   try {
     const res = await fetch(workerUrl('/comments'), {
       method: 'POST',
       headers: { 'Content-Type': 'application/json', Accept: 'application/json' },
-      body: JSON.stringify({ page, nickname: nickname.trim(), body: body.trim() }),
+      body: JSON.stringify({
+        page,
+        nickname: nickname.trim(),
+        body: body.trim(),
+        ...(parentId ? { parentId } : {}),
+      }),
     })
     if (res.status === 404) return { ok: false, code: 'not-deployed' }
     if (!res.ok) return { ok: false, code: 'network' }
     const data = await res.json().catch(() => null)
     if (data && data.ok === false) return { ok: false, code: 'rejected' }
-    return { ok: true }
+    return { ok: true, comment: normalizeComment(data && data.comment) }
   } catch {
     return { ok: false, code: 'network' }
   }

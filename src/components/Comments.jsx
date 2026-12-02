@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from 'react'
+import { useCallback, useEffect, useRef, useState } from 'react'
 import { Box, Flex, Input, Text, Textarea, VStack } from '@chakra-ui/react'
 import { useTranslation } from 'react-i18next'
 import SectionHeading from './SectionHeading'
@@ -18,12 +18,12 @@ const INPUT_PROPS = {
   _focus: { borderColor: 'var(--accent-color)', boxShadow: '0 0 0 1px var(--accent-color)' },
 }
 
-function Avatar({ name }) {
+function Avatar({ name, size = 36 }) {
   const initial = (name || '?').trim().slice(0, 1).toUpperCase()
   return (
     <Flex
-      w="36px"
-      h="36px"
+      w={`${size}px`}
+      h={`${size}px`}
       borderRadius="full"
       bg="var(--accent-light)"
       border="1px solid"
@@ -33,7 +33,7 @@ function Avatar({ name }) {
       justify="center"
       flexShrink={0}
       fontFamily="mono"
-      fontSize="sm"
+      fontSize={size >= 36 ? 'sm' : '2xs'}
       fontWeight={700}
       aria-hidden="true"
     >
@@ -42,7 +42,54 @@ function Avatar({ name }) {
   )
 }
 
-// 公开留言板：昵称 + 留言，所有人可见；不需要填邮箱。
+function CommentRow({ item, onReply, isReply }) {
+  const { t } = useTranslation()
+  return (
+    <Flex gap={2.5} py={2.5} align="flex-start">
+      <Avatar name={item.nickname} size={isReply ? 28 : 36} />
+      <Box flex="1" minW={0}>
+        <Flex align="baseline" gap={2} flexWrap="wrap">
+          <Text fontFamily="mono" fontSize={isReply ? '2xs' : 'xs'} fontWeight={600} color="var(--text-color)">
+            {item.nickname}
+          </Text>
+          <Text fontFamily="mono" fontSize="2xs" color="var(--muted-text)">
+            {formatCommentDate(item.ts)}
+          </Text>
+          {onReply && (
+            <Box
+              as="button"
+              type="button"
+              onClick={() => onReply(item)}
+              fontFamily="mono"
+              fontSize="2xs"
+              color="var(--muted-text)"
+              bg="transparent"
+              border="none"
+              cursor="pointer"
+              px={1}
+              _hover={{ color: 'var(--accent-color)', textDecoration: 'underline' }}
+              _focusVisible={{ outline: '2px solid var(--accent-color)', outlineOffset: '2px' }}
+            >
+              {t('comments.reply')}
+            </Box>
+          )}
+        </Flex>
+        <Text
+          fontSize={isReply ? '2xs' : 'sm'}
+          color="var(--secondary-text)"
+          lineHeight="1.7"
+          mt={1}
+          whiteSpace="pre-wrap"
+          wordBreak="break-word"
+        >
+          {item.body}
+        </Text>
+      </Box>
+    </Flex>
+  )
+}
+
+// 公开留言板：昵称 + 留言，所有人可见；不需要填邮箱。支持对某条留言回复（楼层互动）。
 export default function Comments({ id, page, titleKey }) {
   const { t } = useTranslation()
   const configured = isCommentsConfigured()
@@ -51,13 +98,13 @@ export default function Comments({ id, page, titleKey }) {
   const [state, setState] = useState(configured ? 'loading' : 'pending')
   const [nickname, setNickname] = useState('')
   const [body, setBody] = useState('')
+  const [replyTo, setReplyTo] = useState(null)
   const [posting, setPosting] = useState(false)
   const [postError, setPostError] = useState(null)
 
-  const load = useCallback(async () => {
-    if (!configured) return
-    setState('loading')
-    const res = await fetchComments(page)
+  const bodyRef = useRef(null)
+
+  const applyResult = useCallback((res) => {
     if (res.ok) {
       setItems(res.comments)
       setState('ready')
@@ -66,47 +113,76 @@ export default function Comments({ id, page, titleKey }) {
     } else {
       setState('loadFailed')
     }
-  }, [configured, page])
+  }, [])
+
+  const load = useCallback(async () => {
+    if (!configured) return
+    setState('loading')
+    applyResult(await fetchComments(page))
+  }, [configured, page, applyResult])
 
   useEffect(() => {
     let alive = true
     if (!configured) return undefined
     setState('loading')
     fetchComments(page).then((res) => {
-      if (!alive) return
-      if (res.ok) {
-        setItems(res.comments)
-        setState('ready')
-      } else if (res.code === 'not-deployed' || res.code === 'network') {
-        setState('pending')
-      } else {
-        setState('loadFailed')
-      }
+      if (alive) applyResult(res)
     })
     return () => {
       alive = false
     }
-  }, [configured, page])
+  }, [configured, page, applyResult])
 
   const nicknameOk = nickname.trim() !== ''
   const bodyOk = body.trim() !== ''
   const valid = nicknameOk && bodyOk
+
+  const startReply = (item) => {
+    setReplyTo(item)
+    setPostError(null)
+    const el = bodyRef.current && bodyRef.current.tagName === 'TEXTAREA' ? bodyRef.current : null
+    if (el) {
+      try {
+        el.focus({ preventScroll: false })
+      } catch {
+        el.focus()
+      }
+    }
+  }
 
   const handleSubmit = async (event) => {
     event.preventDefault()
     if (!valid || posting) return
     setPosting(true)
     setPostError(null)
-    const res = await postComment({ page, nickname, body })
+    const res = await postComment({ page, nickname, body, parentId: replyTo ? replyTo.id : null })
     setPosting(false)
     if (res.ok) {
-      setItems((prev) => [{ nickname: nickname.trim(), body: body.trim(), ts: Date.now() }, ...prev])
+      if (res.comment) setItems((prev) => [res.comment, ...prev])
       setBody('')
+      setReplyTo(null)
       setState('ready')
     } else {
       setPostError(res.code === 'not-configured' || res.code === 'not-deployed' ? 'pending' : 'failed')
     }
   }
+
+  // 楼层：把所有后代都挂到最顶层的那条下面（避免无限嵌套）
+  const byId = new Map(items.map((c) => [c.id, c]))
+  const rootOf = (item) => {
+    let cur = item
+    let guard = 0
+    while (cur.parentId && byId.has(cur.parentId) && guard < 20) {
+      cur = byId.get(cur.parentId)
+      guard += 1
+    }
+    return cur
+  }
+  const roots = items.filter((c) => rootOf(c).id === c.id)
+  const childrenOf = (rootId) =>
+    items
+      .filter((c) => c.id !== rootId && rootOf(c).id === rootId)
+      .sort((a, b) => (a.ts || 0) - (b.ts || 0))
 
   return (
     <Box id={id} w="full" py={[4, 6]}>
@@ -151,7 +227,41 @@ export default function Comments({ id, page, titleKey }) {
                     h="32px"
                     maxW="240px"
                   />
+
+                  {replyTo && (
+                    <Flex align="center" gap={2} flexWrap="wrap">
+                      <Box
+                        fontFamily="mono"
+                        fontSize="2xs"
+                        color="var(--accent-color)"
+                        bg="var(--accent-light)"
+                        border="1px solid"
+                        borderColor="var(--accent-color)"
+                        borderRadius="5px"
+                        px={2}
+                        py={0.5}
+                      >
+                        {t('comments.replyingTo', { name: replyTo.nickname })}
+                      </Box>
+                      <Box
+                        as="button"
+                        type="button"
+                        onClick={() => setReplyTo(null)}
+                        fontFamily="mono"
+                        fontSize="2xs"
+                        color="var(--muted-text)"
+                        bg="transparent"
+                        border="none"
+                        cursor="pointer"
+                        _hover={{ color: 'var(--accent-color)' }}
+                      >
+                        {t('comments.cancelReply')}
+                      </Box>
+                    </Flex>
+                  )}
+
                   <Textarea
+                    ref={bodyRef}
                     value={body}
                     onChange={(e) => {
                       setBody(e.target.value)
@@ -212,7 +322,7 @@ export default function Comments({ id, page, titleKey }) {
 
             <Box borderTop="1px solid" borderColor="var(--border-color)" />
 
-            {/* 列表 */}
+            {/* 列表（带楼层） */}
             <Box px={[3, 4]} py={[2, 3]}>
               <Flex align="center" justify="space-between" mb={1}>
                 <Text fontFamily="mono" fontSize="2xs" color="var(--muted-text)">
@@ -249,30 +359,27 @@ export default function Comments({ id, page, titleKey }) {
               )}
 
               <VStack align="stretch" spacing={0}>
-                {items.map((item, index) => (
-                  <Flex
-                    key={`${item.ts}-${index}`}
-                    gap={2.5}
-                    py={3}
-                    borderTop={index === 0 ? 'none' : '1px solid'}
-                    borderColor="var(--border-color)"
-                  >
-                    <Avatar name={item.nickname} />
-                    <Box flex="1" minW={0}>
-                      <Flex align="baseline" gap={2} flexWrap="wrap">
-                        <Text fontFamily="mono" fontSize="xs" fontWeight={600} color="var(--text-color)">
-                          {item.nickname}
-                        </Text>
-                        <Text fontFamily="mono" fontSize="2xs" color="var(--muted-text)">
-                          {formatCommentDate(item.ts)}
-                        </Text>
-                      </Flex>
-                      <Text fontSize="sm" color="var(--secondary-text)" lineHeight="1.7" mt={1} whiteSpace="pre-wrap" wordBreak="break-word">
-                        {item.body}
-                      </Text>
+                {roots.map((item, index) => {
+                  const replies = childrenOf(item.id)
+                  return (
+                    <Box key={item.id} borderTop={index === 0 ? 'none' : '1px solid'} borderColor="var(--border-color)">
+                      <CommentRow item={item} onReply={startReply} isReply={false} />
+                      {replies.length > 0 && (
+                        <Box
+                          pl={[6, 9]}
+                          pb={2}
+                          borderLeft="2px solid"
+                          borderColor="var(--border-color)"
+                          ml={[2, 3]}
+                        >
+                          {replies.map((child) => (
+                            <CommentRow key={child.id} item={child} onReply={startReply} isReply />
+                          ))}
+                        </Box>
+                      )}
                     </Box>
-                  </Flex>
-                ))}
+                  )
+                })}
               </VStack>
             </Box>
           </>

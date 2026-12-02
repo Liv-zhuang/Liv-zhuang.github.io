@@ -67,7 +67,13 @@ async function handleCommentsList(request, env) {
       for (const key of res.keys) {
         const meta = key.metadata || {}
         if (!meta.body) continue
-        items.push({ nickname: meta.nickname || '', body: meta.body, ts: meta.ts || 0 })
+        items.push({
+          id: key.name,
+          nickname: meta.nickname || '',
+          body: meta.body,
+          ts: meta.ts || 0,
+          parentId: meta.parentId || null,
+        })
       }
       cursor = res.list_complete ? undefined : res.cursor
     } while (cursor)
@@ -94,6 +100,28 @@ async function handleCommentsPost(request, env) {
   const text = cleanText(body.body, COMMENT_MAX_BODY)
   if (!nickname || !text) return json({ ok: false, error: 'empty' }, 400)
 
+  // 回复：校验父评论存在且属于同一页
+  let parentId = null
+  const rawParent = cleanText(body.parentId, 200)
+  if (rawParent) {
+    let ok = false
+    try {
+      let cursor
+      do {
+        const res = await env.KV.list({ prefix: `comment:${page}:`, limit: 1000, cursor })
+        if (res.keys.some((k) => k.name === rawParent)) {
+          ok = true
+          break
+        }
+        cursor = res.list_complete ? undefined : res.cursor
+      } while (cursor)
+    } catch (e) {
+      ok = false
+    }
+    if (!ok) return json({ ok: false, error: 'bad-parent' }, 400)
+    parentId = rawParent
+  }
+
   const ip = request.headers.get('cf-connecting-ip') || ''
   if (ip) {
     try {
@@ -106,16 +134,69 @@ async function handleCommentsPost(request, env) {
   }
 
   const ts = Date.now()
+  const id = `comment:${page}:${ts}:${Math.random().toString(36).slice(2, 8)}`
   try {
-    await env.KV.put(`comment:${page}:${ts}:${Math.random().toString(36).slice(2, 8)}`, '', {
-      metadata: { nickname, body: text, ts },
+    await env.KV.put(id, '', {
+      metadata: { nickname, body: text, ts, parentId },
       expirationTtl: COMMENT_TTL,
     })
   } catch (e) {
     return json({ ok: false, error: 'storage' }, 500)
   }
 
-  return json({ ok: true, comment: { nickname, body: text, ts } })
+  return json({ ok: true, comment: { id, nickname, body: text, ts, parentId } })
+}
+
+// 需要 ADMIN_TOKEN 的留言管理：改名 / 删除（给站主用）
+async function handleCommentAdmin(request, env) {
+  let body = {}
+  try {
+    body = await request.json()
+  } catch (e) {
+    body = {}
+  }
+
+  const expected = env.ADMIN_TOKEN || ''
+  const given = String(body.token || '')
+  if (!expected || given !== expected) return json({ ok: false, error: 'unauthorized' }, 401)
+
+  const action = String(body.action || '')
+  const id = String(body.id || '')
+  if (!id.startsWith('comment:')) return json({ ok: false, error: 'bad-id' }, 400)
+
+  let current = null
+  try {
+    current = await env.KV.getWithMetadata(id)
+  } catch (e) {
+    current = null
+  }
+  const meta = current && current.metadata
+  if (!meta) return json({ ok: false, error: 'not-found' }, 404)
+
+  if (action === 'rename') {
+    const nickname = cleanText(body.nickname, COMMENT_MAX_NAME)
+    if (!nickname) return json({ ok: false, error: 'empty-name' }, 400)
+    try {
+      await env.KV.put(id, current.value || '', {
+        metadata: { ...meta, nickname },
+        expirationTtl: COMMENT_TTL,
+      })
+    } catch (e) {
+      return json({ ok: false, error: 'storage' }, 500)
+    }
+    return json({ ok: true, id, nickname })
+  }
+
+  if (action === 'delete') {
+    try {
+      await env.KV.delete(id)
+    } catch (e) {
+      return json({ ok: false, error: 'storage' }, 500)
+    }
+    return json({ ok: true, id, deleted: true })
+  }
+
+  return json({ ok: false, error: 'bad-action' }, 400)
 }
 
 async function handleScoresList(request, env) {
@@ -370,6 +451,9 @@ async function handleRequest(request) {
   }
   if (url.pathname === '/api/visits' && request.method === 'GET') {
     return handleVisits(request, env)
+  }
+  if (url.pathname === '/api/admin/comment' && request.method === 'POST') {
+    return handleCommentAdmin(request, env)
   }
   return new Response('not found', { status: 404, headers: CORS })
 }

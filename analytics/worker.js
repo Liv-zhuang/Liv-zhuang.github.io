@@ -45,6 +45,16 @@ function cleanText(value, max) {
     .slice(0, max)
 }
 
+// 多行文本（留言正文）：保留换行，只清洗其它控制字符，并把连续空行压到最多一段
+function cleanMultiline(value, max) {
+  return String(value == null ? '' : value)
+    .replace(/\r\n?/g, '\n')
+    .replace(/[\u0000-\u0009\u000b-\u001f\u007f]/g, ' ')
+    .replace(/\n{3,}/g, '\n\n')
+    .trim()
+    .slice(0, max)
+}
+
 function commentPage(value) {
   const page = String(value || '').trim()
   return COMMENT_PAGES[page] ? page : null
@@ -97,7 +107,7 @@ async function handleCommentsPost(request, env) {
   if (!page) return json({ ok: false, error: 'bad-page' }, 400)
 
   const nickname = cleanText(body.nickname, COMMENT_MAX_NAME)
-  const text = cleanText(body.body, COMMENT_MAX_BODY)
+  const text = cleanMultiline(body.body, COMMENT_MAX_BODY)
   if (!nickname || !text) return json({ ok: false, error: 'empty' }, 400)
 
   // 回复：校验父评论存在且属于同一页

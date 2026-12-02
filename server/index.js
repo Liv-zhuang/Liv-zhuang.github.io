@@ -4,6 +4,9 @@
 
 import http from 'node:http'
 import { Server } from 'socket.io'
+// AI 思考延迟：默认 800ms，测试时可用环境变量调快
+const BOT_DELAY_MS = Number(process.env.BOT_DELAY_MS || 800)
+
 import { RoomManager } from './rooms.js'
 import games, { GAME_CATALOG } from './games/index.js'
 
@@ -116,7 +119,7 @@ function maybeRunBot(room) {
     const action = game.botAction(room, stateNow, seat)
     if (action) game.action(room, stateNow, seat, action)
     afterChange(room)
-  }, 800)
+  }, BOT_DELAY_MS)
 }
 
 function afterChange(room) {

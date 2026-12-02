@@ -4,7 +4,7 @@
 <meta charset="utf-8" />
 <meta name="viewport" content="width=device-width, initial-scale=1" />
 <title>房间 · 虚拟娱乐积分</title>
-<link rel="stylesheet" href="css/app.css?v=4" />
+<link rel="stylesheet" href="css/app.css?v=5" />
 </head>
 <body>
 <div id="danmaku" aria-hidden="true"></div>
@@ -74,6 +74,8 @@
     <div class="dz-center">
       <div class="who" id="center-who">还没人出牌</div>
       <div class="dz-play" id="play-cards"><div class="empty">桌面中央</div></div>
+      <!-- 轮到谁：自己的回合高亮闪烁，别人的回合显示"等待 XXX" -->
+      <div class="dz-turn" id="turn-hint">等待开局</div>
     </div>
 
     <div class="dz-bubble left" id="bubble-left" style="display:none"></div>
@@ -150,8 +152,8 @@
   <div class="modal" id="settle-body" style="max-width:460px;background:#16121f;border:1px solid rgba(255,255,255,.16);border-radius:14px;padding:18px"></div>
 </div>
 
-<script src="js/config.js?v=4"></script>
-<script src="js/net.js?v=4"></script>
-<script src="js/room.js?v=4"></script>
+<script src="js/config.js?v=5"></script>
+<script src="js/net.js?v=5"></script>
+<script src="js/room.js?v=5"></script>
 </body>
 </html>

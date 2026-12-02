@@ -154,6 +154,25 @@
       el.style.display = 'block'
     }
 
+    // 轮到谁：自己的回合要非常显眼
+    const activeSeatNum = st ? st.activeSeat : -1
+    const hintEl = $('turn-hint')
+    let hintText = '等待开局'
+    let hintMine = false
+    if (snap.phase === 'waiting') {
+      hintText = isSpectator ? '等待房主开局' : (snap.viewer.role === 'host' ? '点「开始游戏」开局' : '等待房主开局')
+    } else if (st) {
+      const who = names[activeSeatNum] || '玩家'
+      if (st.phase === 'bidding') { hintText = activeSeatNum === map.me ? '轮到你 · 叫地主' : `等待 ${who} 叫地主…`; hintMine = activeSeatNum === map.me }
+      else if (st.phase === 'robbing') { hintText = activeSeatNum === map.me ? '轮到你 · 抢地主' : `等待 ${who} 抢地主…`; hintMine = activeSeatNum === map.me }
+      else if (st.phase === 'playing') { hintText = activeSeatNum === map.me ? '轮到你 · 出牌' : `等待 ${who} 出牌…`; hintMine = activeSeatNum === map.me }
+      else if (st.phase === 'over') { hintText = '本局结束' }
+    }
+    if (hintEl.textContent !== hintText) hintEl.textContent = hintText
+    hintEl.className = 'dz-turn' + (hintMine ? ' mine' : '')
+    // 标题也提示，切到别的标签页也能看到
+    document.title = (hintMine ? '（轮到你）' : '') + `${snap.gameName} · 房间 ${snap.code}`
+
     // 我的手牌
     const meSeat = st && st.seats ? st.seats[map.me] : null
     const myHand = meSeat && meSeat.hand ? meSeat.hand : []

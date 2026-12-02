@@ -144,6 +144,8 @@ export function createState(room) {
     caller: null,
     robQueue: [],
     robIndex: 0,
+    robCount: 0, // 已抢次数（上限 3，倍数最高 x8）
+    robHistory: [], // 抢过的人（用来判断能不能反抢）
     candidate: null,
     playedCounts: [0, 0, 0],
     bombCount: 0,
@@ -179,6 +181,8 @@ export function start(room, state, rng) {
   state.caller = null
   state.robQueue = []
   state.robIndex = 0
+  state.robCount = 0
+  state.robHistory = []
   state.candidate = null
   state.result = null
   state.lastAction = null
@@ -217,6 +221,8 @@ function handleBid(room, state, seat, action) {
   state.candidate = seat
   state.robQueue = [(seat + 1) % 3, (seat + 2) % 3]
   state.robIndex = 0
+  state.robCount = 0
+  state.robHistory = []
   state.phase = 'robbing'
   state.lastAction = { seat, text: '叫地主', tone: 'gold' }
   pushLog(state, `${seatLabel(room, seat)} 叫地主`)
@@ -230,17 +236,30 @@ function handleRob(room, state, seat, action) {
   if (seat !== current) return { ok: false, error: 'not-your-turn' }
 
   if (action.rob) {
-    state.candidate = seat
-    addFactor(state, '抢地主', 2)
-    state.lastAction = { seat, text: '抢地主', tone: 'gold' }
-    pushLog(state, `${seatLabel(room, seat)} 抢地主（倍数 x${state.multiplier}）`)
+    if (state.robCount >= 3) {
+      // 已经抢满 3 次（倍数到 x8），不能再抢
+      state.lastAction = { seat, text: '不抢' }
+      pushLog(state, `${seatLabel(room, seat)} 想抢但已达上限`)
+    } else {
+      const prev = state.candidate
+      state.candidate = seat
+      state.robCount += 1
+      state.robHistory.push(seat)
+      addFactor(state, '抢地主', 2)
+      state.lastAction = { seat, text: '抢地主', tone: 'gold' }
+      pushLog(state, `${seatLabel(room, seat)} 抢地主（倍数 x${state.multiplier}）`)
+      // 被抢的人有一次"反抢"回来（标准斗地主规则），次数没到上限才给
+      if (prev != null && prev !== seat && !state.robHistory.includes(prev) && state.robCount < 3) {
+        state.robQueue.push(prev)
+      }
+    }
   } else {
     state.lastAction = { seat, text: '不抢' }
     pushLog(state, `${seatLabel(room, seat)} 不抢`)
   }
 
   state.robIndex += 1
-  if (state.robIndex >= state.robQueue.length) {
+  if (state.robIndex >= state.robQueue.length || state.robCount >= 3) {
     const landlord = state.candidate
     state.landlord = landlord
     state.hands[landlord] = [...state.hands[landlord], ...state.bottom].sort(

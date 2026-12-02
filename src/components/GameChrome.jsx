@@ -5,8 +5,8 @@ import { HASH_GAMES } from '../lib/route'
 import { MAXIMIZED_SX, useBodyScrollLock, useGameViewport, useWindowActions } from '../lib/gameViewport'
 
 // 窗口左上角的三个"交通灯"（语义像桌面窗口）：
-//   红 = 关闭（放大时先还原窗口并留在本页，普通时回上一级）
-//   黄 = 最小化到后台（回上一级，但保留窗口形态）
+//   红 = 关闭（回上一级，并退出页面全屏）
+//   黄 = 最小化 / 缩回窗口（放大时缩回普通窗口并留在当前页；普通时回上一级）
 //   绿 = 页面全屏 ⇄ 还原（铺满浏览器可视区，不是系统全屏）
 // 视觉上是 9px 的小圆点，点击区用 padding 放大，避免难点中。
 export function WindowLights({ parentHref = HASH_GAMES }) {
@@ -30,13 +30,20 @@ export function WindowLights({ parentHref = HASH_GAMES }) {
         as="button"
         type="button"
         onClick={close}
-        aria-label={maximized ? t('common.restoreWindow') : t('common.closeWindow')}
-        title={maximized ? t('common.restoreWindow') : t('common.closeWindow')}
+        aria-label={t('common.closeWindow')}
+        title={t('common.closeWindow')}
         {...hit}
       >
         <Box w="9px" h="9px" borderRadius="full" bg="#e35d6a" display="block" />
       </Box>
-      <Box as="button" type="button" onClick={minimize} aria-label={t('common.minimize')} title={t('common.minimize')} {...hit}>
+      <Box
+        as="button"
+        type="button"
+        onClick={minimize}
+        aria-label={maximized ? t('common.shrinkWindow') : t('common.minimize')}
+        title={maximized ? t('common.shrinkWindow') : t('common.minimize')}
+        {...hit}
+      >
         <Box w="9px" h="9px" borderRadius="full" bg="#e8b45a" display="block" />
       </Box>
       <Box

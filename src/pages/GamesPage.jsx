@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react'
 import { Box, Container } from '@chakra-ui/react'
 import { useTranslation } from 'react-i18next'
+import Comments from '../components/Comments'
 import Footer from '../components/Footer'
 import GameCard from '../components/GameCard'
 import { GAMES, LIVE_COUNT, SOON_COUNT } from '../lib/games'
@@ -78,7 +79,11 @@ export default function GamesPage() {
             </div>
 
             <div className="gp-strip">
-              <span>{t('games.strip', { live: LIVE_COUNT, soon: SOON_COUNT })}</span>
+              <span>
+                {SOON_COUNT > 0
+                  ? t('games.strip', { live: LIVE_COUNT, soon: SOON_COUNT })
+                  : t('games.stripLive', { live: LIVE_COUNT })}
+              </span>
               <span>{t('games.category')}</span>
             </div>
 
@@ -130,6 +135,8 @@ export default function GamesPage() {
             {toast}
           </p>
         </div>
+
+        <Comments id="comment-games" page="games" titleKey="comments.titleGames" />
       </Container>
 
       <Footer />

@@ -6,6 +6,8 @@ export const HASH_HOME = '#/'
 export const HASH_ABOUT = '#/about'
 export const HASH_JOBS = '#/jobs'
 export const HASH_GAMES = '#/games'
+export const HASH_MINES = '#/mines'
+export const HASH_SUDOKU = '#/sudoku'
 export const HASH_PLAY = '#/play'
 
 // 「关于我」页内的锚点，不能当作页面切换处理，否则会把用户踢回首页。
@@ -27,6 +29,8 @@ export function parseRoute(hash) {
   if (path === '/about') return 'about'
   if (path === '/jobs') return 'jobs'
   if (path === '/games') return 'games'
+  if (path === '/mines') return 'mines'
+  if (path === '/sudoku') return 'sudoku'
   if (path === '/play') return 'play'
   return null
 }

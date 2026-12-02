@@ -1,0 +1,144 @@
+import { Box, Flex, HStack, Text } from '@chakra-ui/react'
+import { G } from '../lib/gameTheme'
+import { HASH_GAMES } from '../lib/route'
+
+// 窗口左上角的三个"交通灯"：
+//   红 = 关闭（回游戏广场）  黄 = 装饰  绿 = 全屏
+// 视觉上是 9px 的小圆点，点击区用 padding 放大，避免难点中。
+export function WindowLights({ onFullscreen, isFull, closeLabel, fullscreenLabel }) {
+  const hit = {
+    p: '5px',
+    lineHeight: '0',
+    borderRadius: 'full',
+    cursor: 'pointer',
+    transition: 'background 0.15s ease',
+    _hover: { bg: 'rgba(255,255,255,0.12)' },
+    _focusVisible: { outline: `2px solid ${G.accent}`, outlineOffset: '2px' },
+  }
+
+  return (
+    <HStack spacing={0.5} flexShrink={0}>
+      <Box as="a" href={HASH_GAMES} aria-label={closeLabel} title={closeLabel} {...hit}>
+        <Box w="9px" h="9px" borderRadius="full" bg="#e35d6a" display="block" />
+      </Box>
+      <Box as="span" aria-hidden="true" p="5px" lineHeight="0">
+        <Box w="9px" h="9px" borderRadius="full" bg="#e8b45a" display="block" />
+      </Box>
+      <Box
+        as="button"
+        type="button"
+        onClick={onFullscreen}
+        aria-label={fullscreenLabel}
+        title={fullscreenLabel}
+        aria-pressed={isFull}
+        {...hit}
+      >
+        <Box w="9px" h="9px" borderRadius="full" bg="#5fb87a" display="block" />
+      </Box>
+    </HStack>
+  )
+}
+
+// 通用游戏窗口：标题栏（灯 + 标题 + 右侧按钮）+ 状态条 + 舞台
+export function GameShell({ title, shellRef, onFullscreen, isFull, closeLabel, fullscreenLabel, toolbar, stripLeft, stripRight, children }) {
+  return (
+    <Box
+      ref={shellRef}
+      border="1px solid"
+      borderColor={G.shellBorder}
+      borderRadius="14px"
+      overflow="hidden"
+      bg={G.stage}
+      boxShadow="0 28px 64px -24px rgba(0,0,0,0.85)"
+    >
+      <Flex align="center" gap={2.5} px={[3, 4]} py={2.5} bg={G.bar} borderBottom="1px solid" borderColor={G.barBorder}>
+        <WindowLights
+          onFullscreen={onFullscreen}
+          isFull={isFull}
+          closeLabel={closeLabel}
+          fullscreenLabel={fullscreenLabel}
+        />
+
+        <Text fontFamily="mono" fontSize="xs" fontWeight={600} color={G.text} noOfLines={1}>
+          {title}
+        </Text>
+
+        <Box flex="1" />
+
+        <HStack spacing={2} flexShrink={0}>
+          {toolbar}
+        </HStack>
+      </Flex>
+
+      <Flex
+        align="center"
+        justify="space-between"
+        gap={3}
+        px={[3, 4]}
+        py={1.5}
+        bg={G.toolbar}
+        borderBottom="1px solid"
+        borderColor={G.barBorder}
+      >
+        <Text fontFamily="mono" fontSize="2xs" color={G.muted}>
+          {stripLeft}
+        </Text>
+        <Text fontFamily="mono" fontSize="2xs" color={G.muted} display={['none', 'block']}>
+          {stripRight}
+        </Text>
+      </Flex>
+
+      <Box position="relative" px={[3, 5]} py={[4, 5]} bg={G.stage}>
+        {children}
+      </Box>
+    </Box>
+  )
+}
+
+// 窗口里的小按钮（和 2048 的手感一致）
+export function GameButton({ children, onClick, tone = 'quiet', disabled, label, ...rest }) {
+  const accent = tone === 'accent'
+  return (
+    <Box
+      as="button"
+      type="button"
+      onClick={onClick}
+      disabled={disabled}
+      aria-label={label}
+      title={label}
+      fontFamily="mono"
+      fontSize="2xs"
+      px={tone === 'icon' ? 1.5 : 2.5}
+      py={1}
+      borderRadius="5px"
+      border="1px solid"
+      borderColor={accent ? G.accent : 'rgba(255,255,255,0.16)'}
+      bg={accent ? G.accent : 'rgba(255,255,255,0.04)'}
+      color={accent ? '#1a1116' : G.text}
+      cursor={disabled ? 'not-allowed' : 'pointer'}
+      opacity={disabled ? 0.4 : 1}
+      fontWeight={600}
+      lineHeight="1.2"
+      transition="background 0.18s ease, border-color 0.18s ease, color 0.18s ease"
+      _hover={disabled ? undefined : { borderColor: 'rgba(255,255,255,0.42)', bg: accent ? G.accentHi : 'rgba(255,255,255,0.1)' }}
+      _focusVisible={{ outline: `2px solid ${G.accent}`, outlineOffset: '2px' }}
+      {...rest}
+    >
+      {children}
+    </Box>
+  )
+}
+
+// 窗口里的小统计块（得分 / 计时 / 剩余雷数）
+export function GameStat({ label, value, color }) {
+  return (
+    <Flex align="baseline" gap={1.5}>
+      <Text fontFamily="mono" fontSize="2xs" color={G.muted} textTransform="uppercase" letterSpacing="0.08em">
+        {label}
+      </Text>
+      <Text fontFamily="mono" fontSize="sm" fontWeight={700} color={color || G.accent} lineHeight="1">
+        {value}
+      </Text>
+    </Flex>
+  )
+}

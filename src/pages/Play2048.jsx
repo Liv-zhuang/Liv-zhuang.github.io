@@ -3,6 +3,8 @@ import { Box, Container, Flex, HStack, Input, Text, VStack } from '@chakra-ui/re
 import { useTranslation } from 'react-i18next'
 import Comments from '../components/Comments'
 import Footer from '../components/Footer'
+import { WindowLights } from '../components/GameChrome'
+import { useFullscreen } from '../lib/fullscreen'
 import { hasWon, isGameOver } from '../lib/game2048'
 import { NAME_MAX, fetchScores, postScore } from '../lib/scores'
 import { HASH_GAMES } from '../lib/route'
@@ -104,6 +106,9 @@ function ChromeButton({ children, onClick, disabled, tone = 'quiet', label }) {
 
 export default function Play2048() {
   const { t } = useTranslation()
+
+  const shellRef = useRef(null)
+  const { isFull, toggle: toggleFullscreen } = useFullscreen(shellRef)
 
   const [tiles, setTiles] = useState(() => startTiles())
   const [ghosts, setGhosts] = useState([])
@@ -396,6 +401,7 @@ export default function Play2048() {
       <Container maxW={['full', 'full', '3xl']} px={[3, 6]}>
         {/* ── 游戏窗口 ────────────────────────────────── */}
         <Box
+          ref={shellRef}
           border="1px solid"
           borderColor={G.shellBorder}
           borderRadius="14px"
@@ -405,11 +411,12 @@ export default function Play2048() {
         >
           {/* 标题栏 */}
           <Flex align="center" gap={2.5} px={[3, 4]} py={2.5} bg={G.bar} borderBottom="1px solid" borderColor={G.barBorder}>
-            <HStack spacing={1.5} display={['none', 'flex']} aria-hidden="true">
-              <Box w="9px" h="9px" borderRadius="full" bg="#e35d6a" />
-              <Box w="9px" h="9px" borderRadius="full" bg="#e8b45a" />
-              <Box w="9px" h="9px" borderRadius="full" bg="#5fb87a" />
-            </HStack>
+            <WindowLights
+              onFullscreen={toggleFullscreen}
+              isFull={isFull}
+              closeLabel={t('play.closeWindow')}
+              fullscreenLabel={isFull ? t('common.exitFullscreen') : t('common.fullscreen')}
+            />
 
             <Text fontFamily="mono" fontSize="xs" fontWeight={600} color={G.text} noOfLines={1}>
               {t('play.windowTitle')}
@@ -440,24 +447,6 @@ export default function Play2048() {
               <ChromeButton onClick={() => setHelpOpen(true)} tone="icon" label={t('play.helpOpen')}>
                 ?
               </ChromeButton>
-              <Box
-                as="a"
-                href={HASH_GAMES}
-                aria-label={t('play.closeWindow')}
-                title={t('play.closeWindow')}
-                fontFamily="mono"
-                fontSize="sm"
-                lineHeight="1"
-                px={2}
-                py={1}
-                borderRadius="5px"
-                color={G.muted}
-                transition="color 0.18s ease, background 0.18s ease"
-                _hover={{ color: G.text, bg: 'rgba(255,255,255,0.1)', textDecoration: 'none' }}
-                _focusVisible={{ outline: `2px solid ${G.accent}`, outlineOffset: '2px' }}
-              >
-                ×
-              </Box>
             </HStack>
           </Flex>
 
@@ -605,26 +594,6 @@ export default function Play2048() {
             </Box>
           </Flex>
         )}
-
-        {/* 规则（常驻） */}
-        <Flex gap={2.5} mt={4} align="stretch" direction={['column', 'row']} flexWrap="wrap">
-          <Box flex="1" minW={['100%', '240px']} border="1px solid" borderColor="var(--border-color)" borderRadius="10px" bg="var(--card-bg)" p={4}>
-            <Text fontFamily="mono" fontSize="2xs" fontWeight={700} color="var(--accent-color)" mb={2} letterSpacing="0.04em">
-              {t('play.rulesTitle')}
-            </Text>
-            <Text fontFamily="mono" fontSize="2xs" color="var(--secondary-text)" lineHeight="1.9">
-              {t('play.rules')}
-            </Text>
-          </Box>
-          <Box flex="1" minW={['100%', '240px']} border="1px solid" borderColor="var(--border-color)" borderRadius="10px" bg="var(--card-bg)" p={4}>
-            <Text fontFamily="mono" fontSize="2xs" fontWeight={700} color="var(--accent-color)" mb={2} letterSpacing="0.04em">
-              {t('play.scoringTitle')}
-            </Text>
-            <Text fontFamily="mono" fontSize="2xs" color="var(--secondary-text)" lineHeight="1.9">
-              {t('play.scoring')}
-            </Text>
-          </Box>
-        </Flex>
 
         <Text fontFamily="mono" fontSize="2xs" color="var(--muted-text)" mt={3} lineHeight="1.8">
           {t('play.submitNote')}

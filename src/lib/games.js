@@ -3,7 +3,7 @@
 // 做完后把 status 从 'soon' 改成 'live' 并补上 href。
 // 诚实原则：status !== 'live' 的一律不可进，界面显示"即将上线"。
 
-import { HASH_PLAY } from './route'
+import { HASH_MINES, HASH_PLAY, HASH_SUDOKU } from './route'
 
 export const GAMES = [
   {
@@ -21,10 +21,11 @@ export const GAMES = [
     id: 'minesweeper',
     name: { zh: '扫雷', en: 'Minesweeper' },
     desc: {
-      zh: '靠推理排雷，别踩到那一下。',
-      en: 'Deduce where the mines are — just don’t step on one.',
+      zh: '9×9 十颗雷，靠推理排掉它们。左键翻格，右键插旗。',
+      en: '9×9 with ten mines. Left-click to dig, right-click to flag.',
     },
-    status: 'soon',
+    status: 'live',
+    href: HASH_MINES,
     art: 'minesweeper',
   },
   {
@@ -34,7 +35,8 @@ export const GAMES = [
       zh: '九宫格里填数字，每行每列每个三乘三都不许重复。',
       en: 'Fill the grid so every row, column and 3×3 box has no repeats.',
     },
-    status: 'soon',
+    status: 'live',
+    href: HASH_SUDOKU,
     art: 'sudoku',
   },
 ]

@@ -17,7 +17,7 @@ const COMMENT_LIST_LIMIT = 50
 const COMMENT_MAX_NAME = 24
 const COMMENT_MAX_BODY = 600
 const COMMENT_RATE_TTL = 20 // 秒：同一 IP 20 秒只能发一条
-const COMMENT_PAGES = { about: true, jobs: true, play: true }
+const COMMENT_PAGES = { about: true, jobs: true, play: true, games: true }
 
 // ── 2048 联机排行榜 ─────────────────────────────────────────
 const SCORE_TTL = 60 * 60 * 24 * 365 // 1 年

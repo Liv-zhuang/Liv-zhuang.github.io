@@ -164,6 +164,7 @@ git worktree remove $wt --force
 | 采集接口 | `POST /hit`（JSON：`{referrer, page}`，CORS 全开） |
 | 公开读数接口 | `GET /api/visits` → `{ok, pv, uv, cached}`（**只返回两个整数**，不含 IP/UA/来源；结果缓存 60 秒）。页脚就用它显示真实 PV/UV |
 | 查询接口 | `GET /api/stats?token=<ADMIN_TOKEN>` |
+| 留言管理 | `POST /api/admin/comment`，body `{token, action:'rename'\|'delete', id, nickname?}`，用 `ADMIN_TOKEN` 鉴权 |
 | KV namespace | 见 Cloudflare 控制台（**id 不写进仓库**，title: `liv-stats`） |
 | 面板口令 | Worker secret `ADMIN_TOKEN`（**值不入库**；需要时从 Cloudflare Workers 设置里取，或本地私下记录） |
 | 面板文件 | `analytics/stats-panel.html`（桌面也有一份「访问统计面板.html」，双击即用，已预填地址+口令） |
@@ -221,6 +222,29 @@ git worktree remove $wt --force
 - 权限：GitHub 推送用用户授权 token（**localStorage 之外的临时文件** `%TEMP%\gh_token.txt`，含 repo+workflow scope）；不要提交任何 token
 - 不要 fork 别人的仓库；视觉参考 siriyep.github.io 但代码自研
 
+## 10.1 Worker 部署（不用再向用户要 token）
+
+用户已授权一枚**永不过期**的 Cloudflare API Token（权限：Account / Workers Scripts / Edit），
+存在 **`%USERPROFILE%\.liv-deploy\cf_token.txt`**（固定目录，不在任何仓库里，**不要删**）；
+账号 id 在同目录 `cf_account_id.txt`。
+
+部署 Worker 只需（PowerShell 5.1 需先放开执行策略）：
+
+```powershell
+Set-ExecutionPolicy -Scope Process -ExecutionPolicy Bypass -Force
+& "$env:USERPROFILE\.liv-deploy\deploy-worker.ps1"
+```
+
+该脚本会自动：备份线上脚本（`.liv-deploy\backup\`）→ 读原绑定（KV + ADMIN_TOKEN）→ 带原绑定上传 →
+校验 `/api/visits`、`/comments`、`/scores`、`/api/stats`。遇到 `secret_text` 绑定会主动中止。
+
+**踩过的坑（别重犯）**：
+- `GET /accounts/{acc}/workers/scripts/{name}` 返回的是**脚本正文**，不是元数据；绑定要读 `/bindings` 子端点。
+- 账号 id 从 `/accounts` 接口取，**别从文档里正则抓 32 位十六进制**（会抓到 KV 命名空间 id）。
+- PowerShell 5.1 **没有** `Invoke-WebRequest -Form`，multipart 要手工拼。
+- 写 `.ps1` 必须用 **UTF-8 带 BOM**，否则 PS 5.1 按 ANSI 解码中文 → 语法错误。
+- `Invoke-WebRequest` 读没有 charset 的 JSON 会按 Latin-1 解码 → 中文乱码；要 `RawContentStream` 自己喂 UTF-8。
+
 ---
 
 ## 11. v2 结构补充（粒子入口页 + 职位页 + 双评论区）
@@ -271,6 +295,9 @@ src/
 - `POST /comments`：`{page, nickname, body}` → 存 KV `comment:<page>:<ts>:<rand>`（metadata 里存昵称/正文/时间），有效期 1 年，同 IP 20 秒限一条。
 - `GET /comments?page=about|jobs`：按时间倒序返回最近 50 条。
 - **不需要填邮箱**，昵称与留言本身就是公开内容；`/hit` 与 `/api/stats` 未改动。
+- **楼层回复**：`POST /comments` 支持 `parentId`（会校验父评论必须同页存在），`GET /comments` 返回里带 `id` 与 `parentId`。前端把任意深度压平成「顶层 + 回复」两层显示（`rootOf()`），每行有「回复」按钮，点后输入框上方出现「回复 @昵称」，可取消。
+- **旧版 Worker 不返回 id**，前端检测到 `id` 以 `local-` 开头时会**隐藏「回复」**，避免点了报错 —— 所以 Worker 必须先部署再上回复功能。
+- ⚠️ **KV 最终一致性**：发帖后马上 `GET` 可能读不到（通常几秒，最长约 60 秒）。前端发帖时做本地插入，所以发帖者自己立刻可见，其他人要等 KV 同步。
 - Worker 未部署时页面显示「评论区待部署」，不会假装有数据。
 
 **彩蛋页 2048（`#/play`）**：首页右下角的小方块（`FishTile`，线描鱼 SVG）点进来。

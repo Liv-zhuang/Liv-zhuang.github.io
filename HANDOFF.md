@@ -407,3 +407,31 @@ $node = "C:\Users\Lenovo\.dsh\dsh-runtimes\dsh-primary-runtime\dependencies\node
 - `server/test/smoke.mjs` 48 项（牌型/整局/观战脱敏/房间/弹幕）
 - `server/test/match.mjs` 26 项（倍数构成/逐局战绩/结算投票）
 - `server/test/drive-host.mjs` + CDP 脚本可做浏览器端联调
+
+## 极速跑酷（3D，Three.js）
+
+- 入口：游戏广场 `#/games` → 极速跑酷；页面 `#/runner`
+- 代码：`src/lib/runner/engine.js`（引擎）+ `src/pages/Runner.jsx`（页面）+ `src/runner.css`
+- 依赖：`three`（0.187）。⚠️ 本地用 pnpm 装，但 **CI 用 `npm ci`**，
+  所以 `package-lock.json` 必须同步（已用 `pnpm dlx npm install --package-lock-only` 生成过）。
+  再装新依赖后记得同样处理，否则 Actions 会失败、线上不更新。
+- 分包：`vite.config.js` 把 three 单独成 chunk（约 516KB），页面用 `lazy()` 按需加载，
+  不进跑酷页就不会下载。
+
+### 玩法
+- 三车道，速度随距离上升（15 → 46 单位/秒）；障碍密度也随距离提高
+- 障碍：矮栏杆（跳）、横杆（滑铲）、列车（只能换道）
+- 金币：刷在"离玩家最近的空道"，另外空道偶尔补一串；磁铁自动吸
+- 道具：磁铁 8 秒、护盾挡一次；每局可复活一次
+- 得分 = 距离 + 金币 × 5，进 `runner` 榜（分数越高越靠前）
+
+### 接口
+- 排行榜：Worker 的 `SCORE_BOARDS.runner = { order: 'desc', min: 1, max: 1000000 }`
+- 前端 `src/lib/scores.js` 的 `BOARDS.runner = { metric: 'score' }`
+- 排行榜标题会按 metric 自动切换（分数榜 / 用时榜）
+
+### 注意
+- ⚠️ **不能改 `.github/workflows/`**：当前 PAT 没有 `workflow` 权限，push 会被拒。
+  要改 CI 必须先在 GitHub 上给 token 加 `workflow` scope。
+- 无 WebGL 时页面会显示"这台设备跑不了 3D"，不会白屏。
+- 自测：`server/test/browser-play.mjs` 那套 CDP 思路同样适用（见 `%TEMP%\harness`）。

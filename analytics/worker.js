@@ -28,7 +28,7 @@ const SCORE_RATE_TTL = 5 // 秒：同一 IP 5 秒只能提交一次
 
 // ── 公开的访问量读数（给页脚用，只返回两个整数）─────────────
 const VISITS_CACHE_KEY = 'cache:visits:v1'
-const VISITS_CACHE_TTL = 60 // 秒：60 秒内复用上次算好的结果，避免每次访问都扫 KV
+const VISITS_CACHE_TTL = 600 // 秒：10 分钟内复用上次算好的结果（全量扫 log: 很费 list 配额）
 const VISITS_CACHE_BACKUP_TTL = 600
 
 function json(data, status = 200) {
@@ -60,19 +60,44 @@ function commentPage(value) {
   return COMMENT_PAGES[page] ? page : null
 }
 
-async function handleCommentsList(request, env) {
-  let page = null
-  try {
-    page = commentPage(new URL(request.url).searchParams.get('page'))
-  } catch (e) {
-    page = null
-  }
-  if (!page) return json({ ok: false, error: 'bad-page' }, 400)
+// ── 留言索引 ─────────────────────────────────────────────
+// 以前每次读留言都要 KV.list（免费额度每天只有 1000 次 list，一超就全站"消失"）。
+// 现在把每页的留言列表整体存成一个 JSON 文档，读 = 1 次 get，写 = 1 次 get + 1 次 put。
+// 老数据还在原来的 comment:page:* 里：索引缺失时回退去扫一次并顺手把索引补上（自愈）。
+const COMMENT_INDEX_CAP = 200
+const commentIndexKey = (page) => `list:comment:${page}`
 
-  const items = []
-  let cursor
-  let degraded = false
+// 索引结构：{ seeded, items }
+// seeded=false 表示"索引里只有新数据，老数据还没合并进来"——等 KV.list 能用时要合并一次
+async function readCommentIndex(env, page) {
   try {
+    const raw = await env.KV.get(commentIndexKey(page))
+    if (!raw) return null
+    const parsed = JSON.parse(raw)
+    if (Array.isArray(parsed)) return { seeded: true, items: parsed } // 兼容老格式
+    if (parsed && Array.isArray(parsed.items)) return { seeded: Boolean(parsed.seeded), items: parsed.items }
+    return null
+  } catch (e) {
+    return null
+  }
+}
+
+async function writeCommentIndex(env, page, items, seeded) {
+  try {
+    await env.KV.put(
+      commentIndexKey(page),
+      JSON.stringify({ seeded: Boolean(seeded), items: items.slice(0, COMMENT_INDEX_CAP) }),
+    )
+  } catch (e) {
+    /* 索引写失败不影响留言本身 */
+  }
+}
+
+/** 老路径：扫一遍 comment:page:*（只在索引不存在时用一次，随后会把索引补上） */
+async function scanComments(env, page) {
+  const items = []
+  try {
+    let cursor
     do {
       const res = await env.KV.list({ prefix: `comment:${page}:`, limit: 1000, cursor })
       for (const key of res.keys) {
@@ -89,12 +114,49 @@ async function handleCommentsList(request, env) {
       cursor = res.list_complete ? undefined : res.cursor
     } while (cursor)
   } catch (e) {
-    // 读失败不能伪装成"没有评论"——留言会看起来像凭空消失
-    degraded = true
+    return { items: [], degraded: true }
+  }
+  items.sort((a, b) => (b.ts || 0) - (a.ts || 0))
+  return { items, degraded: false }
+}
+
+async function handleCommentsList(request, env) {
+  let page = null
+  try {
+    page = commentPage(new URL(request.url).searchParams.get('page'))
+  } catch (e) {
+    page = null
+  }
+  if (!page) return json({ ok: false, error: 'bad-page' }, 400)
+
+  const merge = (oldItems, newItems) => {
+    const seen = new Set()
+    const out = []
+    for (const item of [...newItems, ...oldItems]) {
+      if (!item || !item.id || seen.has(item.id)) continue
+      seen.add(item.id)
+      out.push(item)
+    }
+    out.sort((a, b) => (b.ts || 0) - (a.ts || 0))
+    return out
   }
 
-  items.sort((a, b) => (b.ts || 0) - (a.ts || 0))
-  return json(degraded ? { ok: true, comments: items, degraded: true } : { ok: true, comments: items })
+  const indexed = await readCommentIndex(env, page)
+  if (indexed && indexed.seeded) return json({ ok: true, comments: indexed.items })
+
+  // 索引里可能只有新留言：趁 list 还能用就合并一次老数据
+  const scan = await scanComments(env, page)
+  if (!scan.degraded) {
+    const merged = merge(scan.items, indexed ? indexed.items : [])
+    await writeCommentIndex(env, page, merged, true)
+    return json({ ok: true, comments: merged })
+  }
+  if (indexed) {
+    // 拿不到老数据：只回新留言，并明确告知"可能不完整"
+    return json({ ok: true, comments: indexed.items, degraded: true })
+  }
+  // 读失败不能伪装成"没有评论"——留言会看起来像凭空消失
+  return json({ ok: true, comments: [], degraded: true })
 }
 
 async function handleCommentsPost(request, env) {
@@ -112,23 +174,17 @@ async function handleCommentsPost(request, env) {
   const text = cleanMultiline(body.body, COMMENT_MAX_BODY)
   if (!nickname || !text) return json({ ok: false, error: 'empty' }, 400)
 
-  // 回复：校验父评论存在且属于同一页
+  // 回复：校验父评论存在且属于同一页（先看索引，索引没有才回退去扫）
   let parentId = null
   const rawParent = cleanText(body.parentId, 200)
   if (rawParent) {
+    const indexed = await readCommentIndex(env, page)
     let ok = false
-    try {
-      let cursor
-      do {
-        const res = await env.KV.list({ prefix: `comment:${page}:`, limit: 1000, cursor })
-        if (res.keys.some((k) => k.name === rawParent)) {
-          ok = true
-          break
-        }
-        cursor = res.list_complete ? undefined : res.cursor
-      } while (cursor)
-    } catch (e) {
-      ok = false
+    if (indexed) {
+      ok = indexed.some((c) => c.id === rawParent)
+    } else {
+      const scan = await scanComments(env, page)
+      ok = !scan.degraded && scan.items.some((c) => c.id === rawParent)
     }
     if (!ok) return json({ ok: false, error: 'bad-parent' }, 400)
     parentId = rawParent
@@ -147,6 +203,7 @@ async function handleCommentsPost(request, env) {
 
   const ts = Date.now()
   const id = `comment:${page}:${ts}:${Math.random().toString(36).slice(2, 8)}`
+  const entry = { id, nickname, body: text, ts, parentId }
   try {
     await env.KV.put(id, '', {
       metadata: { nickname, body: text, ts, parentId },
@@ -156,7 +213,13 @@ async function handleCommentsPost(request, env) {
     return json({ ok: false, error: 'storage' }, 500)
   }
 
-  return json({ ok: true, comment: { id, nickname, body: text, ts, parentId } })
+  // 更新列表索引：读-改-写一个文档，不再依赖 list
+  const current = await readCommentIndex(env, page)
+  const items = current ? current.items : []
+  const seeded = current ? current.seeded : false
+  await writeCommentIndex(env, page, [entry, ...items.filter((c) => c.id !== id)], seeded)
+
+  return json({ ok: true, comment: entry })
 }
 
 // 需要 ADMIN_TOKEN 的内容管理：留言改名/改正文/删除，排行榜成绩删除（给站主用）
@@ -222,6 +285,22 @@ async function handleCommentAdmin(request, env) {
     } catch (e) {
       return json({ ok: false, error: 'storage' }, 500)
     }
+    // id 形如 comment:<page>:<ts>:<rand> 或 score:<ts>:<rand>
+    const parts = id.split(':')
+    if (parts[0] === 'comment' && parts[1]) {
+      const page = parts[1]
+      const idx = await readCommentIndex(env, page)
+      if (idx) await writeCommentIndex(env, page, idx.filter((c) => c.id !== id))
+    }
+    if (parts[0] === 'score') {
+      // 成绩 id 不带榜名，只能逐榜清（最多 5 个榜，很便宜）
+      for (const board of Object.keys(SCORE_BOARDS)) {
+        const idx = await readScoreIndex(env, board)
+        if (idx && idx.some((e) => e.id === id)) {
+          await writeScoreIndex(env, board, idx.filter((e) => e.id !== id))
+        }
+      }
+    }
     return json({ ok: true, id, deleted: true })
   }
 
@@ -246,6 +325,91 @@ function boardOf(value) {
 const SCORE_CACHE = new Map()
 const SCORE_CACHE_TTL = 30 * 1000
 
+// ── 排行榜索引 ───────────────────────────────────────────
+// 和留言同样的思路：每个榜整体存成一份 JSON 文档，读 = 1 次 get，
+// 不再每次 GET /scores 都去 KV.list 全量扫描（那是把免费额度吃光的主因）。
+const SCORE_INDEX_CAP = 100
+const scoreIndexKey = (board) => `list:score:${board}`
+
+function scoreEntry(id, meta) {
+  const out = { id, name: meta.name || '', score: meta.score, ts: meta.ts || 0 }
+  if (typeof meta.coins === 'number') out.coins = meta.coins
+  if (typeof meta.maxSpeed === 'number') out.maxSpeed = meta.maxSpeed
+  if (typeof meta.distance === 'number') out.distance = meta.distance
+  return out
+}
+
+async function readScoreIndex(env, board) {
+  try {
+    const raw = await env.KV.get(scoreIndexKey(board))
+    if (!raw) return null
+    const parsed = JSON.parse(raw)
+    if (Array.isArray(parsed)) return { seeded: true, items: parsed }
+    if (parsed && Array.isArray(parsed.items)) return { seeded: Boolean(parsed.seeded), items: parsed.items }
+    return null
+  } catch (e) {
+    return null
+  }
+}
+
+async function writeScoreIndex(env, board, items, seeded) {
+  try {
+    await env.KV.put(
+      scoreIndexKey(board),
+      JSON.stringify({ seeded: Boolean(seeded), items: items.slice(0, SCORE_INDEX_CAP) }),
+    )
+  } catch (e) {
+    /* 索引写失败不影响成绩本身 */
+  }
+}
+
+/** 老路径：扫一遍 score:*（只在索引没播种时用一次） */
+async function scanScores(env, board) {
+  const items = []
+  try {
+    let cursor
+    do {
+      const res = await env.KV.list({ prefix: 'score:', limit: 1000, cursor })
+      for (const key of res.keys) {
+        const meta = key.metadata || {}
+        if (typeof meta.score !== 'number') continue
+        // 老数据没有 board 字段，一律算 2048 的榜
+        const entryBoard = SCORE_BOARDS[meta.board] ? meta.board : DEFAULT_BOARD
+        if (entryBoard !== board) continue
+        items.push(
+          scoreEntry(key.name, {
+            name: meta.name || '',
+            score: meta.score,
+            ts: meta.ts || 0,
+            coins: meta.coins,
+            maxSpeed: meta.maxSpeed,
+            distance: meta.distance,
+          }),
+        )
+      }
+      cursor = res.list_complete ? undefined : res.cursor
+    } while (cursor)
+  } catch (e) {
+    return { items: [], degraded: true }
+  }
+  const asc = SCORE_BOARDS[board].order === 'asc'
+  items.sort((a, b) => (asc ? a.score - b.score : b.score - a.score) || (a.ts || 0) - (b.ts || 0))
+  return { items, degraded: false }
+}
+
+/** 合并老数据与索引里的新数据（按 id 去重，保持榜单排序） */
+function mergeScores(oldItems, newItems, board) {
+  const seen = new Set()
+  const out = []
+  for (const item of [...oldItems, ...newItems]) {
+    if (!item || !item.id || seen.has(item.id)) continue
+    seen.add(item.id)
+    out.push(item)
+  }
+  const asc = SCORE_BOARDS[board].order === 'asc'
+  out.sort((a, b) => (asc ? a.score - b.score : b.score - a.score) || (a.ts || 0) - (b.ts || 0))
+  return out
+}
 async function handleScoresList(request, env) {
   const cachedEntry = SCORE_CACHE.get(request.url)
   if (cachedEntry && Date.now() - cachedEntry.at < SCORE_CACHE_TTL) {
@@ -259,45 +423,34 @@ async function handleScoresList(request, env) {
     /* 用默认榜 */
   }
 
-  const items = []
-  let cursor
-  let degraded = false
-  try {
-    do {
-      const res = await env.KV.list({ prefix: 'score:', limit: 1000, cursor })
-      for (const key of res.keys) {
-        const meta = key.metadata || {}
-        if (typeof meta.score !== 'number') continue
-        // 老数据没有 board 字段，一律算 2048 的榜
-        const entryBoard = SCORE_BOARDS[meta.board] ? meta.board : DEFAULT_BOARD
-        if (entryBoard !== board) continue
-        items.push({
-          id: key.name,
-          name: meta.name || '',
-          score: meta.score,
-          ts: meta.ts || 0,
-          // 部分榜（如跑酷）会附带额外数据，没有就不返回
-          ...(typeof meta.coins === 'number' ? { coins: meta.coins } : {}),
-          ...(typeof meta.maxSpeed === 'number' ? { maxSpeed: meta.maxSpeed } : {}),
-          ...(typeof meta.distance === 'number' ? { distance: meta.distance } : {}),
-        })
-      }
-      cursor = res.list_complete ? undefined : res.cursor
-    } while (cursor)
-  } catch (e) {
-    // 读失败不要伪装成"榜单是空的"：标记 degraded，前端据此提示"暂时读不到"
-    degraded = true
+  // 优先读索引（1 次 get）；索引没播种才回退去扫老数据，并把老数据合并进来
+  const indexedScores = await readScoreIndex(env, board)
+  if (indexedScores && indexedScores.seeded) {
+    const body = { ok: true, board, scores: indexedScores.items.slice(0, SCORE_LIST_LIMIT) }
+    SCORE_CACHE.set(request.url, { at: Date.now(), body })
+    return json(body)
+  }
+  if (indexedScores && !indexedScores.seeded) {
+    const scanned = await scanScores(env, board)
+    if (!scanned.degraded) {
+      const merged = mergeScores(scanned.items, indexedScores.items, board)
+      await writeScoreIndex(env, board, merged, true)
+      const body = { ok: true, board, scores: merged.slice(0, SCORE_LIST_LIMIT) }
+      SCORE_CACHE.set(request.url, { at: Date.now(), body })
+      return json(body)
+    }
+    // 拿不到老数据：只回新成绩并标明不完整
+    return json({ ok: true, board, scores: indexedScores.items.slice(0, SCORE_LIST_LIMIT), degraded: true })
   }
 
-  const asc = SCORE_BOARDS[board].order === 'asc'
-  items.sort((a, b) => (asc ? a.score - b.score : b.score - a.score) || (a.ts || 0) - (b.ts || 0))
-  const out = { ok: true, board, scores: items.slice(0, SCORE_LIST_LIMIT) }
-  if (degraded) {
-    out.degraded = true
-  } else {
-    SCORE_CACHE.set(request.url, { at: Date.now(), body: out })
+  const scanned = await scanScores(env, board)
+  if (scanned.degraded) {
+    return json({ ok: true, board, scores: [], degraded: true })
   }
-  return json(out)
+  await writeScoreIndex(env, board, scanned.items, true)
+  const body = { ok: true, board, scores: scanned.items.slice(0, SCORE_LIST_LIMIT) }
+  SCORE_CACHE.set(request.url, { at: Date.now(), body })
+  return json(body)
 }
 
 async function handleScoresPost(request, env) {
@@ -335,14 +488,23 @@ async function handleScoresPost(request, env) {
     const v = Math.floor(Number(body[key]))
     if (Number.isFinite(v) && v >= 0 && v <= max) extra[key] = v
   }
+  const scoreId = `score:${ts}:${Math.random().toString(36).slice(2, 8)}`
   try {
-    await env.KV.put(`score:${ts}:${Math.random().toString(36).slice(2, 8)}`, '', {
+    await env.KV.put(scoreId, '', {
       metadata: { name, score, ts, board, ...extra },
       expirationTtl: SCORE_TTL,
     })
   } catch (e) {
     return json({ ok: false, error: 'storage' }, 500)
   }
+
+  // 维护该榜的索引文档（读-改-写），这样读榜只要 1 次 get，不再扫 KV
+  const current = await readScoreIndex(env, board)
+  const currentItems = current ? current.items : []
+  const seeded = current ? current.seeded : false
+  const next = [scoreEntry(scoreId, { name, score, ts, ...extra }), ...currentItems.filter((e) => e.id !== scoreId)]
+  next.sort((a, b) => (rule.order === 'asc' ? a.score - b.score : b.score - a.score) || (a.ts || 0) - (b.ts || 0))
+  await writeScoreIndex(env, board, next, seeded)
 
   return json({ ok: true, board })
 }

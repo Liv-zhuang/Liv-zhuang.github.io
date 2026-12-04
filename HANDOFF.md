@@ -452,3 +452,23 @@ $node = "C:\Users\Lenovo\.dsh\dsh-runtimes\dsh-primary-runtime\dependencies\node
 - 留言板：Worker 的 `COMMENT_PAGES` 新增 `metro`
 - ⚠️ 旧的 `three` npm 依赖现在没人用了（游戏用 vendor 里的 r128），可择日 `pnpm remove three`
   并重新生成 package-lock，嫌麻烦就留着（不参与打包）
+
+## 存储改造：不再依赖 KV.list（防配额打满）
+
+### 背景
+2026-12-04 出了事故：Cloudflare KV 免费额度每天只有 **1000 次 list**，被访问统计的全量扫描
+和反复拉榜打满，导致 `KV.list` 全部报错 → 评论/榜单/访问统计一起显示为空（数据没丢，只是读不出来）。
+当时代码把异常吞成了空数组，看起来像"数据被删了"。
+
+### 现在
+- **评论**：每页一个索引文档 `list:comment:<page>`，值 `{seeded, items}`。
+  读 = 1 次 `get`；写 = `get` + `put`。只有索引缺失/未播种时才 `list` 一次并合并。
+- **榜单**：每个榜一个索引文档 `list:score:<board>`，结构同上。读 = 1 次 `get`。
+- **删除**：admin 删除会同步从索引里摘掉。
+- **访问统计**：`VISITS_CACHE_TTL` 从 60 秒调到 600 秒（全量扫 `log:` 太贵）。
+- **降级可见**：`degraded: true` 会透传到前端，页面显示"暂时读不到"而不是"还没有数据"。
+
+### 注意
+- 旧的逐条 key（`comment:*` / `score:*`）仍然保留，是数据源；
+  索引 `seeded:false` 表示"还没和旧数据合并"，等 `KV.list` 恢复后第一次读会自动合并。
+- ⚠️ 不要再在循环里调 `KV.list`，也不要在高频接口里扫全表。

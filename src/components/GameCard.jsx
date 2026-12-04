@@ -76,6 +76,27 @@ const ART = {
       </g>
     </svg>
   ),
+  // 跑酷：三车道透视 + 一个小人在中间跑
+  runner: (
+    <svg viewBox="0 0 132 80" aria-hidden="true" focusable="false">
+      <g>
+        {/* 三条车道（透视） */}
+        <path d="M52 78 L60 22 L64 22 L62 78 Z" fill="rgba(143,211,166,0.22)" />
+        <path d="M80 78 L68 22 L72 22 L88 78 Z" fill="rgba(143,211,166,0.22)" />
+        <path d="M58 22 L74 22 L98 78 L34 78 Z" fill="rgba(95,179,242,0.12)" />
+        {/* 远处的金币 */}
+        <circle cx="66" cy="30" r="2.6" fill="#f2c14e" />
+        <circle cx="70" cy="40" r="3" fill="#f2c14e" />
+        {/* 小人 */}
+        <g transform="translate(66 58)">
+          <circle cx="0" cy="-9" r="4" fill="#f3d6b8" />
+          <rect x="-4" y="-5" width="8" height="12" rx="3.5" fill="#e4744a" />
+          <rect x="-4.5" y="6" width="3" height="7" rx="1.5" fill="#2f6f8f" />
+          <rect x="1.5" y="6" width="3" height="7" rx="1.5" fill="#2f6f8f" />
+        </g>
+      </g>
+    </svg>
+  ),
   // 麻将：一张立着的牌，牌面是红中
   mahjong: (
     <svg viewBox="0 0 132 80" aria-hidden="true" focusable="false">

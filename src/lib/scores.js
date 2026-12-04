@@ -1,4 +1,4 @@
-// 联机排行榜接口：走同一个 Cloudflare Worker 的 /scores 端点。
+﻿// 联机排行榜接口：走同一个 Cloudflare Worker 的 /scores 端点。
 // 按"榜"区分：2048 比分数（越大越好），扫雷 / 数独 比用时（越短越好）。
 import { isWorkerConfigured, workerUrl } from './workerApi'
 
@@ -11,6 +11,7 @@ export const BOARDS = {
   '2048': { metric: 'score', max: SCORE_MAX },
   mines: { metric: 'time', max: TIME_MAX },
   sudoku: { metric: 'time', max: TIME_MAX },
+  runner: { metric: 'score', max: SCORE_MAX },
 }
 
 export function isLeaderboardConfigured() {

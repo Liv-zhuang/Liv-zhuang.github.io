@@ -89,3 +89,29 @@ export function sfxWin() {
 export function sfxBump() {
   blip({ freq: 150, dur: 0.07, type: 'square', gain: 0.018, slideTo: 105 })
 }
+
+// ── 跑酷用 ───────────────────────────────────────────
+export function sfxJump() {
+  blip({ freq: 320, dur: 0.12, type: 'triangle', gain: 0.045, slideTo: 620 })
+}
+
+export function sfxSlide() {
+  blip({ freq: 420, dur: 0.14, type: 'sawtooth', gain: 0.03, slideTo: 160 })
+}
+
+export function sfxCoin() {
+  blip({ freq: 880, dur: 0.07, type: 'square', gain: 0.028 })
+  blip({ freq: 1320, dur: 0.08, type: 'square', gain: 0.022, delay: 0.05 })
+}
+
+export function sfxHit() {
+  blip({ freq: 180, dur: 0.28, type: 'sawtooth', gain: 0.06, slideTo: 60 })
+}
+
+export function sfxPower() {
+  blip({ freq: 520, dur: 0.16, type: 'sine', gain: 0.05, slideTo: 990 })
+}
+
+export function sfxShield() {
+  blip({ freq: 240, dur: 0.2, type: 'triangle', gain: 0.05, slideTo: 520 })
+}

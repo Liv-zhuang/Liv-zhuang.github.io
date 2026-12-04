@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react'
+﻿import { useEffect, useState } from 'react'
 
 // 三个视图的 hash 路由。刻意不引入 react-router-dom：
 // GitHub Pages 是纯静态托管，hash 天然不会 404，且 sitemap 不受影响。
@@ -9,6 +9,7 @@ export const HASH_GAMES = '#/games'
 export const HASH_MINES = '#/mines'
 export const HASH_SUDOKU = '#/sudoku'
 export const HASH_PLAY = '#/play'
+export const HASH_RUNNER = '#/runner'
 
 // 「关于我」页内的锚点，不能当作页面切换处理，否则会把用户踢回首页。
 const ANCHOR_IDS = ['#focus', '#track', '#contact', '#top', '#network']
@@ -32,6 +33,7 @@ export function parseRoute(hash) {
   if (path === '/mines') return 'mines'
   if (path === '/sudoku') return 'sudoku'
   if (path === '/play') return 'play'
+  if (path === '/runner') return 'runner'
   return null
 }
 

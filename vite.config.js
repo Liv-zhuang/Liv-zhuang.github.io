@@ -15,6 +15,8 @@ export default defineConfig({
           if (!id.includes('node_modules')) return undefined
           if (id.includes('@chakra-ui') || id.includes('@emotion') || id.includes('framer-motion')) return 'ui'
           if (id.includes('react-icons')) return 'icons'
+          // three.js 只有跑酷页用到，单独成包，按需加载
+          if (id.includes('three')) return 'three'
           if (id.includes('i18next')) return 'i18n'
           if (id.includes('react-dom') || id.includes('scheduler')) return 'react'
           return 'vendor'

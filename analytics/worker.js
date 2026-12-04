@@ -1,4 +1,4 @@
-// Cloudflare Worker (service worker): 网站访问统计采集 + 查询接口
+﻿// Cloudflare Worker (service worker): 网站访问统计采集 + 查询接口
 // KV 绑定 env: KV (kv_namespace)，面板口令: ADMIN_TOKEN (plain_text)
 
 const CORS = {
@@ -231,6 +231,7 @@ const SCORE_BOARDS = {
   '2048': { order: 'desc', min: 1, max: 1000000 },
   mines: { order: 'asc', min: 1, max: 86400 },
   sudoku: { order: 'asc', min: 1, max: 86400 },
+  runner: { order: 'desc', min: 1, max: 1000000 },
 }
 const DEFAULT_BOARD = '2048'
 

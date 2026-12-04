@@ -1,4 +1,4 @@
-﻿// 联机排行榜接口：走同一个 Cloudflare Worker 的 /scores 端点。
+// 联机排行榜接口：走同一个 Cloudflare Worker 的 /scores 端点。
 // 按"榜"区分：2048 比分数（越大越好），扫雷 / 数独 比用时（越短越好）。
 import { isWorkerConfigured, workerUrl } from './workerApi'
 
@@ -38,7 +38,7 @@ export async function fetchScores(board = '2048') {
     if (res.status === 404) return { ok: false, code: 'not-deployed' }
     if (!res.ok) return { ok: false, code: 'network' }
     const data = await res.json()
-    return { ok: true, scores: normalize(data.scores) }
+    return { ok: true, scores: normalize(data.scores), degraded: Boolean(data.degraded) }
   } catch {
     return { ok: false, code: 'network' }
   }

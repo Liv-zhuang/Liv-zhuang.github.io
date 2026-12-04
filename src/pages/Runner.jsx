@@ -8,7 +8,7 @@ import { GameButton, GameRulesDialog, GameShell, GameStat } from '../components/
 import { G } from '../lib/gameTheme'
 
 // 游戏本体在 public/games/metro/；带版本号避免 iframe 缓存旧页面
-const GAME_VER = '3'
+const GAME_VER = '4'
 const GAME_SRC = `games/metro/index.html?v=${GAME_VER}`
 const BEST_KEY = 'livmetro.best'
 

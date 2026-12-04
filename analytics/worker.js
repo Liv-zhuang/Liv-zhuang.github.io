@@ -1,4 +1,4 @@
-// Cloudflare Worker (service worker): 网站访问统计采集 + 查询接口
+﻿// Cloudflare Worker (service worker): 网站访问统计采集 + 查询接口
 // KV 绑定 env: KV (kv_namespace)，面板口令: ADMIN_TOKEN (plain_text)
 
 const CORS = {
@@ -240,7 +240,15 @@ function boardOf(value) {
   return typeof value === 'string' && SCORE_BOARDS[value] ? value : null
 }
 
+// 榜单短缓存：同一 isolate 内 30 秒复用，避免每次翻页/刷新都触发一次 KV.list
+const SCORE_CACHE = new Map()
+const SCORE_CACHE_TTL = 30 * 1000
+
 async function handleScoresList(request, env) {
+  const cachedEntry = SCORE_CACHE.get(request.url)
+  if (cachedEntry && Date.now() - cachedEntry.at < SCORE_CACHE_TTL) {
+    return json(cachedEntry.body)
+  }
   let board = DEFAULT_BOARD
   try {
     const asked = boardOf(new URL(request.url).searchParams.get('board'))
@@ -251,6 +259,7 @@ async function handleScoresList(request, env) {
 
   const items = []
   let cursor
+  let degraded = false
   try {
     do {
       const res = await env.KV.list({ prefix: 'score:', limit: 1000, cursor })
@@ -274,12 +283,19 @@ async function handleScoresList(request, env) {
       cursor = res.list_complete ? undefined : res.cursor
     } while (cursor)
   } catch (e) {
-    /* KV 未绑定等情况：返回空榜 */
+    // 读失败不要伪装成"榜单是空的"：标记 degraded，前端据此提示"暂时读不到"
+    degraded = true
   }
 
   const asc = SCORE_BOARDS[board].order === 'asc'
   items.sort((a, b) => (asc ? a.score - b.score : b.score - a.score) || (a.ts || 0) - (b.ts || 0))
-  return json({ ok: true, board, scores: items.slice(0, SCORE_LIST_LIMIT) })
+  const out = { ok: true, board, scores: items.slice(0, SCORE_LIST_LIMIT) }
+  if (degraded) {
+    out.degraded = true
+  } else {
+    SCORE_CACHE.set(request.url, { at: Date.now(), body: out })
+  }
+  return json(out)
 }
 
 async function handleScoresPost(request, env) {

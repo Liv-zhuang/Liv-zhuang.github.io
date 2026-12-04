@@ -566,6 +566,7 @@
       try {
         const res = await fetch(`${WORKER}/scores?board=${BOARD}`, { cache: 'no-store' })
         const data = await res.json()
+        window.__metroLbDegraded = Boolean(data && data.degraded)
         if (data && data.ok && Array.isArray(data.scores)) {
           LB_CACHE = data.scores.slice(0, 20).map((s) => ({
             name: s.name,
@@ -1849,7 +1850,9 @@
     function renderLeaderboardModal() {
       const list = loadLeaderboard();
       const wrap = document.getElementById('lb-list');
-      if (!list.length) {
+      if (window.__metroLbDegraded) {
+        wrap.innerHTML = `<div class=\"text-center text-[11px] text-[#fbbf24] py-6\">榜单暂时读不到（服务端限流），稍后自动恢复</div>`;
+      } else if (!list.length) {
         wrap.innerHTML = `<div class="text-center text-[11px] text-[#a09eae] py-6">还没有人上榜，来做第一个</div>`
       } else {
       wrap.innerHTML = list.map((item, idx) => {

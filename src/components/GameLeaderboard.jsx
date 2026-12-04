@@ -1,4 +1,4 @@
-﻿import { useCallback, useEffect, useState } from 'react'
+import { useCallback, useEffect, useState } from 'react'
 import { Box, Flex, Input, Text } from '@chakra-ui/react'
 import { useTranslation } from 'react-i18next'
 import { BOARDS, NAME_MAX, fetchScores, formatScore, postScore } from '../lib/scores'
@@ -29,12 +29,15 @@ export default function GameLeaderboard({ board, pendingValue }) {
   const [state, setState] = useState('loading')
   const [name, setName] = useState(readName)
   const [submitState, setSubmitState] = useState('idle')
+  // 服务端读 KV 失败时不要伪装成"榜单是空的"
+  const [degraded, setDegraded] = useState(false)
 
   const load = useCallback(async () => {
     setState('loading')
     const res = await fetchScores(board)
     if (res.ok) {
       setScores(res.scores)
+      setDegraded(Boolean(res.degraded))
       setState('ready')
     } else if (res.code === 'not-deployed' || res.code === 'not-configured' || res.code === 'network') {
       setState('pending')
@@ -106,7 +109,7 @@ export default function GameLeaderboard({ board, pendingValue }) {
             )}
             {state === 'ready' && scores.length === 0 && (
               <Text fontFamily="mono" fontSize="2xs" color="var(--muted-text)" px={3} py={3}>
-                {t('leaderboard.empty')}
+                {degraded ? t('leaderboard.degraded') : t('leaderboard.empty')}
               </Text>
             )}
             {scores.slice(0, 10).map((item, index) => (

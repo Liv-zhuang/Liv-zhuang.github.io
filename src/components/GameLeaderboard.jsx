@@ -138,7 +138,7 @@ export default function GameLeaderboard({ board, pendingValue }) {
               <Box borderTop="1px solid" borderColor="var(--border-color)" px={3} py={2.5} bg="var(--elevated-bg)">
                 <Flex align="center" gap={2} flexWrap="wrap">
                   <Text fontFamily="mono" fontSize="2xs" color="var(--secondary-text)">
-                    {t('leaderboard.yourTime')} <b>{formatScore(pendingValue, board)}</b>
+                    {BOARDS[board]?.metric === 'score' ? t('leaderboard.yourScore') : t('leaderboard.yourTime')} <b>{formatScore(pendingValue, board)}</b>
                   </Text>
                   <Box flex="1" minW="0" />
                   <Input

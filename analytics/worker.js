@@ -71,6 +71,7 @@ async function handleCommentsList(request, env) {
 
   const items = []
   let cursor
+  let degraded = false
   try {
     do {
       const res = await env.KV.list({ prefix: `comment:${page}:`, limit: 1000, cursor })
@@ -88,11 +89,12 @@ async function handleCommentsList(request, env) {
       cursor = res.list_complete ? undefined : res.cursor
     } while (cursor)
   } catch (e) {
-    /* KV 未绑定等情况：返回空列表 */
+    // 读失败不能伪装成"没有评论"——留言会看起来像凭空消失
+    degraded = true
   }
 
   items.sort((a, b) => (b.ts || 0) - (a.ts || 0))
-  return json({ ok: true, comments: items.slice(0, COMMENT_LIST_LIMIT) })
+  return json(degraded ? { ok: true, comments: items, degraded: true } : { ok: true, comments: items })
 }
 
 async function handleCommentsPost(request, env) {

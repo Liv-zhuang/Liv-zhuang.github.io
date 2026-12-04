@@ -91,6 +91,8 @@ function CommentRow({ item, onReply, isReply }) {
 
 // 公开留言板：昵称 + 留言，所有人可见；不需要填邮箱。支持对某条留言回复（楼层互动）。
 export default function Comments({ id, page, titleKey }) {
+  // 服务端读存储失败时不要显示'还没有留言'
+  const [degraded, setDegraded] = useState(false)
   const { t } = useTranslation()
   const configured = isCommentsConfigured()
 
@@ -107,6 +109,7 @@ export default function Comments({ id, page, titleKey }) {
   const applyResult = useCallback((res) => {
     if (res.ok) {
       setItems(res.comments)
+      setDegraded(Boolean(res.degraded))
       setState('ready')
     } else if (res.code === 'not-deployed' || res.code === 'network') {
       setState('pending')
@@ -356,7 +359,7 @@ export default function Comments({ id, page, titleKey }) {
 
               {state !== 'loading' && items.length === 0 && (
                 <Text fontFamily="mono" fontSize="2xs" color="var(--muted-text)" py={3}>
-                  {t('comments.empty')}
+                  {degraded ? t('comments.degraded') : t('comments.empty')}
                 </Text>
               )}
 

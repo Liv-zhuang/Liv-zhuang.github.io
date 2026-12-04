@@ -28,7 +28,12 @@ export async function fetchComments(page) {
     if (!res.ok) return { ok: false, code: 'network' }
     const data = await res.json()
     const list = Array.isArray(data.comments) ? data.comments : []
-    return { ok: true, comments: list.map(normalizeComment).filter(Boolean) }
+    return {
+      ok: true,
+      comments: list.map(normalizeComment).filter(Boolean),
+      // 服务端读存储失败时置 true：前端要显示"暂时读不到"，不能显示"还没有留言"
+      degraded: Boolean(data.degraded),
+    }
   } catch {
     return { ok: false, code: 'network' }
   }

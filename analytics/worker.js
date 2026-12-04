@@ -1,4 +1,4 @@
-﻿// Cloudflare Worker (service worker): 网站访问统计采集 + 查询接口
+// Cloudflare Worker (service worker): 网站访问统计采集 + 查询接口
 // KV 绑定 env: KV (kv_namespace)，面板口令: ADMIN_TOKEN (plain_text)
 
 const CORS = {
@@ -260,7 +260,16 @@ async function handleScoresList(request, env) {
         // 老数据没有 board 字段，一律算 2048 的榜
         const entryBoard = SCORE_BOARDS[meta.board] ? meta.board : DEFAULT_BOARD
         if (entryBoard !== board) continue
-        items.push({ id: key.name, name: meta.name || '', score: meta.score, ts: meta.ts || 0 })
+        items.push({
+          id: key.name,
+          name: meta.name || '',
+          score: meta.score,
+          ts: meta.ts || 0,
+          // 部分榜（如跑酷）会附带额外数据，没有就不返回
+          ...(typeof meta.coins === 'number' ? { coins: meta.coins } : {}),
+          ...(typeof meta.maxSpeed === 'number' ? { maxSpeed: meta.maxSpeed } : {}),
+          ...(typeof meta.distance === 'number' ? { distance: meta.distance } : {}),
+        })
       }
       cursor = res.list_complete ? undefined : res.cursor
     } while (cursor)
@@ -302,9 +311,15 @@ async function handleScoresPost(request, env) {
   }
 
   const ts = Date.now()
+  // 可选附加数据：跑酷榜会带上金币 / 极速 / 距离，方便榜单里展示细节
+  const extra = {}
+  for (const [key, max] of [['coins', 100000], ['maxSpeed', 1000], ['distance', 1000000]]) {
+    const v = Math.floor(Number(body[key]))
+    if (Number.isFinite(v) && v >= 0 && v <= max) extra[key] = v
+  }
   try {
     await env.KV.put(`score:${ts}:${Math.random().toString(36).slice(2, 8)}`, '', {
-      metadata: { name, score, ts, board },
+      metadata: { name, score, ts, board, ...extra },
       expirationTtl: SCORE_TTL,
     })
   } catch (e) {

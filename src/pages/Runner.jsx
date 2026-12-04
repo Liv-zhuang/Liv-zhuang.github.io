@@ -33,6 +33,7 @@ export default function Runner() {
   const [result, setResult] = useState(null)
   const [best, setBest] = useState(readBest)
   const [rulesOpen, setRulesOpen] = useState(false)
+  const [engineError, setEngineError] = useState(false)
 
   // 音效映射
   const playSfx = useCallback((name) => {
@@ -43,23 +44,30 @@ export default function Runner() {
   // 创建引擎（只做一次）
   useEffect(() => {
     if (!canvasRef.current) return undefined
-    const game = new RunnerGame(canvasRef.current, {
-      onHud: (h) => setHud(h),
-      onSfx: playSfx,
-      onGameOver: (r) => {
-        setResult(r)
-        setStatus('over')
-        setBest((prev) => {
-          if (r.score <= prev) return prev
-          try {
-            window.localStorage.setItem(BEST_KEY, String(r.score))
-          } catch {
-            /* 忽略 */
-          }
-          return r.score
-        })
-      },
-    })
+    let game = null
+    try {
+      game = new RunnerGame(canvasRef.current, {
+        onHud: (h) => setHud(h),
+        onSfx: playSfx,
+        onGameOver: (r) => {
+          setResult(r)
+          setStatus('over')
+          setBest((prev) => {
+            if (r.score <= prev) return prev
+            try {
+              window.localStorage.setItem(BEST_KEY, String(r.score))
+            } catch {
+              /* 忽略 */
+            }
+            return r.score
+          })
+        },
+      })
+    } catch (e) {
+      // 没有 WebGL（老浏览器 / 关掉了硬件加速）时给出明确提示，而不是白屏
+      setEngineError(true)
+      return undefined
+    }
     gameRef.current = game
     // 调试用：控制台可以直接看引擎内部状态（生产环境也无害）
     if (typeof window !== 'undefined') window.__runner = game
@@ -233,7 +241,14 @@ export default function Runner() {
           </div>
 
           {/* 开始 */}
-          {status === 'ready' && (
+          {engineError && (
+            <div className="rn-veil">
+              <h3>这台设备跑不了 3D</h3>
+              <p>浏览器没有可用的 WebGL。试试关掉硬件加速限制，或换新版 Chrome / Edge / Safari 再打开。</p>
+            </div>
+          )}
+
+          {!engineError && status === 'ready' && (
             <div className="rn-veil">
               <h3>{t('runner.title')}</h3>
               <p>{t('runner.intro')}</p>

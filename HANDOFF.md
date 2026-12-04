@@ -435,3 +435,20 @@ $node = "C:\Users\Lenovo\.dsh\dsh-runtimes\dsh-primary-runtime\dependencies\node
   要改 CI 必须先在 GitHub 上给 token 加 `workflow` scope。
 - 无 WebGL 时页面会显示"这台设备跑不了 3D"，不会白屏。
 - 自测：`server/test/browser-play.mjs` 那套 CDP 思路同样适用（见 `%TEMP%\harness`）。
+
+## 霓虹地铁跑酷 Metro Rush（站主自己写的 3D 跑酷）
+
+- 入口：游戏广场 `#/games` → 霓虹地铁跑酷；页面路由仍是 `#/runner`
+- 游戏本体：`public/games/metro/index.html`（站主提供，Three.js r128 三车道 + 弯道着色器）
+  - 依赖已从 CDN 抓到本地 `public/games/metro/vendor/`（three / GLTFLoader / tailwind / lucide），不依赖外网
+  - 素材：`public/games/metro/assets/skyline_panorama.jpg`
+- 外层页面：`src/pages/Runner.jsx` —— iframe 挂载游戏 + 站点统一排行榜 + 留言板
+  - iframe 用 `?v=<GAME_VER>` 防缓存；「重开一局」用 `?r=时间戳` 重载
+  - 游戏通过 `postMessage` 回传 `{type:'metro:gameover', score, coins, distance, maxSpeed}`，
+    `{type:'metro:submitted'}` 用于刷新页面下方榜单
+- 排行榜：Worker 新增 `metro` 榜（`order: desc`），前端 `BOARDS.metro`
+  - 游戏内 `submitLeaderboardScore()` 直接 POST `/scores`（board=metro）；
+    `loadLeaderboard()` 改成读缓存 + `refreshLeaderboard()` 异步拉取
+- 留言板：Worker 的 `COMMENT_PAGES` 新增 `metro`
+- ⚠️ 旧的 `three` npm 依赖现在没人用了（游戏用 vendor 里的 r128），可择日 `pnpm remove three`
+  并重新生成 package-lock，嫌麻烦就留着（不参与打包）

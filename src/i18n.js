@@ -43,6 +43,7 @@ const resources = {
       leaderboard: {
         title: '联机排行榜',
         metricTime: '用时越短越靠前',
+    metricScore: '分数越高越靠前',
         pendingTitle: '排行榜待部署',
         pendingBody: '成绩要保存并公开显示，需要一个后端。Cloudflare Worker 已经写好，部署一次即可生效。',
         empty: '还没有人上榜，来做第一个',
@@ -418,6 +419,7 @@ const resources = {
       leaderboard: {
         title: 'Leaderboard',
         metricTime: 'Fastest time ranks first',
+    metricScore: 'Highest score ranks first',
         pendingTitle: 'Leaderboard not deployed',
         pendingBody: 'Saving and showing scores needs a backend. The Cloudflare Worker is ready — one deploy turns it on.',
         empty: 'No entries yet — be the first',

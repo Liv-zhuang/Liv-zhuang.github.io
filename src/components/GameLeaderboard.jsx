@@ -1,7 +1,7 @@
-import { useCallback, useEffect, useState } from 'react'
+﻿import { useCallback, useEffect, useState } from 'react'
 import { Box, Flex, Input, Text } from '@chakra-ui/react'
 import { useTranslation } from 'react-i18next'
-import { NAME_MAX, fetchScores, formatScore, postScore } from '../lib/scores'
+import { BOARDS, NAME_MAX, fetchScores, formatScore, postScore } from '../lib/scores'
 
 const NAME_KEY = 'livgame.name'
 
@@ -81,7 +81,7 @@ export default function GameLeaderboard({ board, pendingValue }) {
         </Text>
         <Box flex="1" />
         <Text fontFamily="mono" fontSize="2xs" color="var(--muted-text)">
-          {t('leaderboard.metricTime')}
+          {BOARDS[board]?.metric === 'score' ? t('leaderboard.metricScore') : t('leaderboard.metricTime')}
         </Text>
       </Flex>
 

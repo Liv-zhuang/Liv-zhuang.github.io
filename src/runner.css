@@ -152,3 +152,19 @@
 @media (hover: none) {
   .rn-keys { display: none; }
 }
+
+/* 追兵逼近的危险提示 */
+.rn-tag.danger {
+  background: rgba(192, 57, 63, 0.95);
+  color: #fff;
+  animation: rn-blink 0.9s ease-in-out infinite;
+}
+
+@keyframes rn-blink {
+  0%, 100% { opacity: 1; }
+  50% { opacity: 0.45; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .rn-tag.danger { animation: none; }
+}

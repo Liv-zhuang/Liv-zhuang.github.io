@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useRef, useState } from 'react'
+﻿import { useCallback, useEffect, useRef, useState } from 'react'
 import { Box, Container, Flex, Text } from '@chakra-ui/react'
 import { useTranslation } from 'react-i18next'
 import Comments from '../components/Comments'
@@ -174,6 +174,7 @@ export default function Runner() {
 
   const magnetLeft = Math.ceil(hud.magnet || 0)
   const shieldLeft = Math.ceil(hud.shield || 0)
+  const dangerLeft = Math.ceil(hud.grace || 0)
 
   return (
     <Container maxW={['full', 'full', '3xl']} px={[3, 6]} pt={[4, 8]} pb={[8, 12]}>
@@ -238,6 +239,7 @@ export default function Runner() {
           <div className="rn-tags">
             {magnetLeft > 0 && <span className="rn-tag">{t('runner.magnet')} {magnetLeft}s</span>}
             {shieldLeft > 0 && <span className="rn-tag shield">{t('runner.shield')} {shieldLeft}s</span>}
+            {dangerLeft > 0 && <span className="rn-tag danger">{t('runner.danger')} {dangerLeft}s</span>}
           </div>
 
           {/* 开始 */}
@@ -277,7 +279,7 @@ export default function Runner() {
           {/* 结束 */}
           {status === 'over' && result && (
             <div className="rn-veil">
-              <h3>{t('runner.overTitle')}</h3>
+              <h3>{result.reason === 'caught' ? t('runner.caughtTitle') : t('runner.overTitle')}</h3>
               <div className="rn-score">
                 <div>
                   <span className="cap">{t('runner.distanceCap')}</span>

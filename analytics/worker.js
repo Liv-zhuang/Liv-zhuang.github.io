@@ -242,6 +242,33 @@ async function handleCommentAdmin(request, env) {
   if (!isComment && !isScore) return json({ ok: false, error: 'bad-id' }, 400)
   if (isScore && action !== 'delete') return json({ ok: false, error: 'bad-action' }, 400)
 
+  // 删除：幂等。key 可能压根没写进去（比如写入被配额挡了），
+  // 这时也要能把索引里的那条清掉，否则榜单会一直挂着一条删不掉的记录。
+  if (action === 'delete') {
+    try {
+      await env.KV.delete(id)
+    } catch (e) {
+      /* 已不存在或配额不足都继续清索引 */
+    }
+    const parts = id.split(':')
+    if (parts[0] === 'comment' && parts[1]) {
+      const page = parts[1]
+      const idx = await readCommentIndex(env, page)
+      if (idx) await writeCommentIndex(env, page, idx.items.filter((c) => c.id !== id), idx.seeded)
+    }
+    if (parts[0] === 'score') {
+      // 成绩 id 不带榜名，只能逐榜清（榜很少，很便宜）
+      for (const board of Object.keys(SCORE_BOARDS)) {
+        const idx = await readScoreIndex(env, board)
+        if (idx && idx.items.some((e) => e.id === id)) {
+          await writeScoreIndex(env, board, idx.items.filter((e) => e.id !== id), idx.seeded)
+        }
+      }
+    }
+    SCORE_CACHE.clear()
+    return json({ ok: true, id, deleted: true })
+  }
+
   let current = null
   try {
     current = await env.KV.getWithMetadata(id)
@@ -279,30 +306,6 @@ async function handleCommentAdmin(request, env) {
     return json({ ok: true, id })
   }
 
-  if (action === 'delete') {
-    try {
-      await env.KV.delete(id)
-    } catch (e) {
-      return json({ ok: false, error: 'storage' }, 500)
-    }
-    // id 形如 comment:<page>:<ts>:<rand> 或 score:<ts>:<rand>
-    const parts = id.split(':')
-    if (parts[0] === 'comment' && parts[1]) {
-      const page = parts[1]
-      const idx = await readCommentIndex(env, page)
-      if (idx) await writeCommentIndex(env, page, idx.filter((c) => c.id !== id))
-    }
-    if (parts[0] === 'score') {
-      // 成绩 id 不带榜名，只能逐榜清（最多 5 个榜，很便宜）
-      for (const board of Object.keys(SCORE_BOARDS)) {
-        const idx = await readScoreIndex(env, board)
-        if (idx && idx.some((e) => e.id === id)) {
-          await writeScoreIndex(env, board, idx.filter((e) => e.id !== id))
-        }
-      }
-    }
-    return json({ ok: true, id, deleted: true })
-  }
 
   return json({ ok: false, error: 'bad-action' }, 400)
 }

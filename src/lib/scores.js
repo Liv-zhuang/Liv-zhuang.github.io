@@ -12,6 +12,7 @@ export const BOARDS = {
   mines: { metric: 'time', max: TIME_MAX },
   sudoku: { metric: 'time', max: TIME_MAX },
   runner: { metric: 'score', max: SCORE_MAX },
+  metro: { metric: 'score', max: SCORE_MAX },
 }
 
 export function isLeaderboardConfigured() {

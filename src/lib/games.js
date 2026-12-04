@@ -24,14 +24,14 @@ export const GAMES = [
   },
   {
     id: 'runner',
-    name: { zh: '极速跑酷', en: 'Speed Runner' },
+    name: { zh: '霓虹地铁跑酷', en: 'Metro Rush' },
     desc: {
-      zh: '三车道 3D 跑酷：左右换道、跳跃、滑铲，速度越跑越快。',
-      en: '3D three-lane runner: dodge, jump, slide — and it keeps speeding up.',
+      zh: '三车道 3D 无限跑酷：换道、跳跃、滑铲，五种道具，被稽查员追。',
+      en: '3D endless runner: dodge, jump, slide, five power-ups — and a guard on your tail.',
     },
     status: 'live',
     href: HASH_RUNNER,
-    board: 'runner',
+    board: 'metro',
     art: 'runner',
   },
   {

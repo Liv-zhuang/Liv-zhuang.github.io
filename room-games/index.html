@@ -1,0 +1,64 @@
+﻿<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>房间游戏 · 虚拟娱乐积分</title>
+<link rel="stylesheet" href="css/app.css?v=5" />
+</head>
+<body>
+<div class="topbar">
+  <h1>房间游戏</h1>
+  <span class="tip">虚拟娱乐积分，不涉及任何赌博</span>
+  <span class="grow"></span>
+  <a href="/">返回主页</a>
+</div>
+
+<div class="wrap">
+  <div class="notice">
+    全部为<b>虚拟娱乐积分</b>：不可充值、不可提现、不可兑换实物或现金、不可转让，仅用于游戏内排名展示。
+  </div>
+
+  <div id="server-warning" class="notice" style="display:none">
+    还没有配置联机服务器（<code>js/config.js</code> 里的 <code>GAME_SERVER</code>）。配置并部署后端后，这里才能创建/加入房间。
+  </div>
+
+  <div class="card">
+    <h2>选择游戏</h2>
+    <div class="games" id="games"></div>
+  </div>
+
+  <div class="card">
+    <h2>创建房间</h2>
+    <label for="nick">你的昵称</label>
+    <input id="nick" maxlength="12" placeholder="最多 12 个字" />
+    <label for="pass">房间密码（可留空 = 公开房间）</label>
+    <input id="pass" maxlength="12" placeholder="留空就是公开房间" />
+    <div class="row" style="margin-top:12px">
+      <button class="primary" id="btn-create">创建房间</button>
+      <span class="hint" id="create-hint"></span>
+    </div>
+  </div>
+
+  <div class="card">
+    <h2>加入房间</h2>
+    <label for="code">房间号</label>
+    <input id="code" maxlength="6" placeholder="4~6 位，例如 AB3K" style="text-transform:uppercase" />
+    <label for="joinpass">房间密码（公开房间留空）</label>
+    <input id="joinpass" maxlength="12" placeholder="没有密码就留空" />
+    <div class="row" style="margin-top:12px">
+      <button class="primary" id="btn-join">加入房间</button>
+      <span class="hint" id="join-hint"></span>
+    </div>
+  </div>
+
+  <p class="footer-note">
+    发牌、牌型判定、胜负与积分全部在服务端计算；观战者收不到任何未亮出的手牌。
+  </p>
+</div>
+
+<script src="js/config.js?v=5"></script>
+<script src="js/net.js?v=5"></script>
+<script src="js/home.js?v=5"></script>
+</body>
+</html>

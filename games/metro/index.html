@@ -1,0 +1,2370 @@
+﻿<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>Metro Rush · 霓虹地铁跑酷 | Liv Zhuang #/games</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=JetBrains+Mono:wght@500;700&display=swap" rel="stylesheet" />
+  <script src="vendor/tailwind.js"></script>
+  <script>window.METRO_WORKER = 'https://liv-stats.zhuang9729.workers.dev';</script>
+  <script src="vendor/three.min.js"></script>
+  <script src="vendor/GLTFLoader.js"></script>
+  <script src="vendor/lucide.min.js"></script>
+  <style>
+    :root {
+      --bg: #131217;
+      --surface: rgba(26, 25, 32, 0.84);
+      --border: rgba(160, 158, 180, 0.18);
+      --text: #eceaf2;
+      --muted: #a09eae;
+      --accent: #8aa2f2;
+      --cyan: #38bdf8;
+      --gold: #fbbf24;
+      --danger: #f43f5e;
+    }
+    * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+    html, body {
+      margin: 0;
+      padding: 0;
+      width: 100%;
+      height: 100%;
+      overflow: hidden;
+      background: var(--bg);
+      color: var(--text);
+      font-family: 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
+      user-select: none;
+      touch-action: none;
+    }
+    .mono { font-family: 'JetBrains Mono', ui-monospace, monospace; }
+    #game-container {
+      position: fixed;
+      inset: 0;
+      width: 100%;
+      height: 100%;
+      z-index: 1;
+    }
+    #danger-vignette {
+      position: fixed;
+      inset: 0;
+      pointer-events: none;
+      z-index: 2;
+      opacity: 0;
+      background: radial-gradient(circle at center, transparent 48%, rgba(244, 63, 94, 0.55) 100%);
+      transition: opacity 0.25s ease;
+    }
+    #danger-vignette.active {
+      opacity: 1;
+      animation: pulseDanger 0.7s infinite alternate ease-in-out;
+    }
+    @keyframes pulseDanger {
+      from { opacity: 0.45; }
+      to { opacity: 0.95; }
+    }
+    #speed-lines {
+      position: fixed;
+      inset: 0;
+      pointer-events: none;
+      z-index: 2;
+      opacity: 0;
+      background: repeating-radial-gradient(
+        circle at 50% 42%,
+        transparent 0,
+        transparent 46%,
+        rgba(138, 162, 242, 0.06) 46.5%,
+        transparent 47%
+      );
+      transition: opacity 0.4s ease;
+    }
+    .glass {
+      background: var(--surface);
+      backdrop-filter: blur(14px);
+      -webkit-backdrop-filter: blur(14px);
+      border: 1px solid var(--border);
+    }
+    .btn-primary {
+      background: linear-gradient(135deg, #8aa2f2 0%, #6366f1 100%);
+      color: #0e0d12;
+      font-weight: 700;
+      transition: transform 0.14s ease, filter 0.14s ease, box-shadow 0.14s ease;
+      box-shadow: 0 8px 24px rgba(138, 162, 242, 0.28);
+    }
+    .btn-primary:hover { filter: brightness(1.08); transform: translateY(-1px); }
+    .btn-primary:active { transform: scale(0.97); }
+    .btn-ghost {
+      background: rgba(255, 255, 255, 0.05);
+      border: 1px solid var(--border);
+      color: var(--text);
+      transition: background 0.14s ease, border-color 0.14s ease;
+    }
+    .btn-ghost:hover {
+      background: rgba(138, 162, 242, 0.14);
+      border-color: rgba(138, 162, 242, 0.45);
+    }
+    .toast-enter {
+      animation: toastPop 0.3s cubic-bezier(0.16, 1, 0.3, 1) forwards;
+    }
+    @keyframes toastPop {
+      from { opacity: 0; transform: translate(-50%, -12px) scale(0.95); }
+      to { opacity: 1; transform: translate(-50%, 0) scale(1); }
+    }
+  </style>
+</head>
+<body>
+  <div id="game-container"></div>
+  <div id="danger-vignette"></div>
+  <div id="speed-lines"></div>
+
+  <!-- Top HUD -->
+  <header id="hud" class="fixed top-0 left-0 right-0 z-10 p-3 sm:p-4 flex items-start justify-between pointer-events-none">
+    <div class="flex flex-col gap-2 pointer-events-auto">
+      <div class="glass rounded-2xl px-3.5 py-2 flex items-center gap-4 shadow-lg">
+        <div>
+          <div class="text-[10px] uppercase tracking-wider text-[#a09eae]">Score</div>
+          <div id="hud-score" class="mono text-lg sm:text-2xl font-bold leading-tight text-white">000000</div>
+        </div>
+        <div class="h-7 w-px bg-white/10"></div>
+        <div>
+          <div class="text-[10px] uppercase tracking-wider text-[#a09eae]">Coins</div>
+          <div class="flex items-center gap-1.5">
+            <span class="inline-block w-3 h-3 rounded-full bg-[#fbbf24] shadow-[0_0_8px_#fbbf24]"></span>
+            <span id="hud-coins" class="mono text-base sm:text-xl font-bold text-[#fbbf24]">0</span>
+          </div>
+        </div>
+        <div class="hidden sm:block h-7 w-px bg-white/10"></div>
+        <div class="hidden sm:block">
+          <div class="text-[10px] uppercase tracking-wider text-[#a09eae]">Speed</div>
+          <div id="hud-speed" class="mono text-sm font-bold text-[#8aa2f2]">48 km/h</div>
+        </div>
+      </div>
+
+      <!-- Active Buffs & Chaser Alert -->
+      <div id="buff-bar" class="flex flex-wrap items-center gap-2">
+        <div id="buff-shield" class="hidden glass rounded-xl px-2.5 py-1.5 flex items-center gap-2 border-[#38bdf8]/40">
+          <i data-lucide="shield" class="w-4 h-4 text-[#38bdf8]"></i>
+          <div class="w-16 h-1.5 bg-white/10 rounded-full overflow-hidden">
+            <div id="buff-shield-fill" class="h-full bg-[#38bdf8] w-full"></div>
+          </div>
+          <span id="buff-shield-time" class="mono text-[11px] text-[#38bdf8]">12s</span>
+        </div>
+        <div id="buff-magnet" class="hidden glass rounded-xl px-2.5 py-1.5 flex items-center gap-2 border-[#fb7185]/40">
+          <i data-lucide="magnet" class="w-4 h-4 text-[#fb7185]"></i>
+          <div class="w-16 h-1.5 bg-white/10 rounded-full overflow-hidden">
+            <div id="buff-magnet-fill" class="h-full bg-[#fb7185] w-full"></div>
+          </div>
+          <span id="buff-magnet-time" class="mono text-[11px] text-[#fb7185]">9s</span>
+        </div>
+        <div id="buff-jetpack" class="hidden glass rounded-xl px-2.5 py-1.5 flex items-center gap-2 border-[#f97316]/40">
+          <i data-lucide="rocket" class="w-4 h-4 text-[#f97316]"></i>
+          <div class="w-16 h-1.5 bg-white/10 rounded-full overflow-hidden">
+            <div id="buff-jetpack-fill" class="h-full bg-[#f97316] w-full"></div>
+          </div>
+          <span id="buff-jetpack-time" class="mono text-[11px] text-[#f97316]">7s</span>
+        </div>
+        <div id="buff-sneakers" class="hidden glass rounded-xl px-2.5 py-1.5 flex items-center gap-2 border-[#22c55e]/40">
+          <i data-lucide="arrow-up-circle" class="w-4 h-4 text-[#22c55e]"></i>
+          <div class="w-16 h-1.5 bg-white/10 rounded-full overflow-hidden">
+            <div id="buff-sneakers-fill" class="h-full bg-[#22c55e] w-full"></div>
+          </div>
+          <span id="buff-sneakers-time" class="mono text-[11px] text-[#22c55e]">11s</span>
+        </div>
+        <div id="buff-mult" class="hidden glass rounded-xl px-2.5 py-1.5 flex items-center gap-2 border-[#c084fc]/40">
+          <span class="mono text-xs font-extrabold text-[#c084fc]">2X</span>
+          <div class="w-14 h-1.5 bg-white/10 rounded-full overflow-hidden">
+            <div id="buff-mult-fill" class="h-full bg-[#c084fc] w-full"></div>
+          </div>
+          <span id="buff-mult-time" class="mono text-[11px] text-[#c084fc]">12s</span>
+        </div>
+                <div id="chaser-badge" class="hidden glass rounded-xl px-2.5 py-1.5 flex items-center gap-1.5 border-[#f43f5e]/60 bg-[#f43f5e]/15">
+          <span class="w-2 h-2 rounded-full bg-[#f43f5e] animate-ping"></span>
+          <span class="text-xs font-semibold text-[#fda4af]">稽查员紧追中 · 再撞将被抓!</span>
+        </div>
+      </div>
+    </div>
+
+    <!-- Right Controls -->
+    <div class="flex items-center gap-2 pointer-events-auto">
+      <button id="btn-scene-hud" class="glass btn-ghost rounded-xl p-2.5" title="场景底座 (全景/世界模型)">
+        <i data-lucide="layers" class="w-4 h-4 text-[#38bdf8]"></i>
+      </button>
+      <button id="btn-leaderboard-hud" class="glass btn-ghost rounded-xl p-2.5" title="排行榜">
+        <i data-lucide="trophy" class="w-4 h-4 text-[#fbbf24]"></i>
+      </button>
+      <button id="btn-mute" class="glass btn-ghost rounded-xl p-2.5" title="音效开关 (M)">
+        <i id="icon-sound-on" data-lucide="volume-2" class="w-4 h-4 text-[#8aa2f2]"></i>
+        <i id="icon-sound-off" data-lucide="volume-x" class="w-4 h-4 text-[#a09eae] hidden"></i>
+      </button>
+      <button id="btn-pause" class="glass btn-ghost rounded-xl p-2.5 hidden" title="暂停 (P)">
+        <i data-lucide="pause" class="w-4 h-4"></i>
+      </button>
+    </div>
+  </header>
+
+  <!-- Center Floating Status Toast -->
+  <div id="status-toast" class="hidden fixed top-24 left-1/2 -translate-x-1/2 z-20 glass rounded-full px-4 py-1.5 text-xs sm:text-sm font-semibold tracking-wide pointer-events-none shadow-xl"></div>
+
+  <!-- On-screen Touch / Quick Controls (helpful on tablet/desktop mouse or small screens) -->
+  <div id="touch-pad" class="hidden fixed bottom-4 left-0 right-0 z-10 px-4 flex justify-between items-end pointer-events-none sm:opacity-65 hover:opacity-100 transition-opacity">
+    <div class="flex gap-2 pointer-events-auto">
+      <button data-act="left" class="glass btn-ghost w-12 h-12 rounded-2xl flex items-center justify-center active:scale-90">
+        <i data-lucide="chevron-left" class="w-6 h-6"></i>
+      </button>
+      <button data-act="right" class="glass btn-ghost w-12 h-12 rounded-2xl flex items-center justify-center active:scale-90">
+        <i data-lucide="chevron-right" class="w-6 h-6"></i>
+      </button>
+    </div>
+    <div class="flex gap-2 pointer-events-auto">
+      <button data-act="slide" class="glass btn-ghost w-12 h-12 rounded-2xl flex items-center justify-center active:scale-90">
+        <i data-lucide="chevron-down" class="w-6 h-6"></i>
+      </button>
+      <button data-act="jump" class="glass btn-ghost w-14 h-12 rounded-2xl flex items-center justify-center border-[#8aa2f2]/40 active:scale-90">
+        <i data-lucide="chevron-up" class="w-6 h-6 text-[#8aa2f2]"></i>
+      </button>
+    </div>
+  </div>
+
+  <!-- Start / Menu Overlay -->
+  <div id="overlay-menu" class="fixed inset-0 z-30 flex items-center justify-center p-4 bg-[#131217]/75 backdrop-blur-sm">
+    <div class="glass rounded-3xl max-w-md w-full p-6 sm:p-7 shadow-2xl border-white/10">
+      <div class="flex items-center justify-between mb-4">
+        <span class="mono text-[11px] px-2.5 py-1 rounded-full bg-[#8aa2f2]/15 text-[#8aa2f2] border border-[#8aa2f2]/30">
+          #/games · 霓虹地铁跑酷
+        </span>
+        <span class="mono text-xs text-[#a09eae]">BEST: <strong id="menu-best" class="text-white">0</strong></span>
+      </div>
+
+      <h1 class="text-2xl sm:text-3xl font-extrabold tracking-tight text-white mb-2">
+        METRO <span class="text-[#8aa2f2]">RUSH</span>
+      </h1>
+      <p class="text-xs sm:text-sm text-[#a09eae] leading-relaxed mb-5">
+        极速穿梭霓虹轨道。速度会随距离不断飙升——<strong class="text-white">轻擦护栏或车厢侧面只会踉跄一下</strong>，但巡逻稽查员会立刻贴近，短时间内撞第二下就会被抓！
+      </p>
+
+      <div class="grid grid-cols-2 gap-2.5 mb-5 text-xs">
+        <div class="rounded-2xl bg-white/[0.03] border border-white/10 p-3 flex items-center gap-2.5">
+          <i data-lucide="magnet" class="w-4 h-4 text-[#fb7185] shrink-0"></i>
+          <div>
+            <div class="font-semibold text-white">五种强力道具</div>
+            <div class="text-[11px] text-[#a09eae]">飞行背包·弹跳鞋·磁铁·双倍</div>
+          </div>
+        </div>
+        <div class="rounded-2xl bg-white/[0.03] border border-white/10 p-3 flex items-center gap-2.5">
+          <i data-lucide="shield" class="w-4 h-4 text-[#38bdf8] shrink-0"></i>
+          <div>
+            <div class="font-semibold text-white">能量护盾</div>
+            <div class="text-[11px] text-[#a09eae]">抵挡一次致命撞击</div>
+          </div>
+        </div>
+        <div class="rounded-2xl bg-white/[0.03] border border-white/10 p-3 flex items-center gap-2.5">
+          <i data-lucide="zap" class="w-4 h-4 text-[#fbbf24] shrink-0"></i>
+          <div>
+            <div class="font-semibold text-white">复活一次</div>
+            <div class="text-[11px] text-[#a09eae]">每局可原地清障续跑</div>
+          </div>
+        </div>
+        <div class="rounded-2xl bg-white/[0.03] border border-white/10 p-3 flex items-center gap-2.5">
+          <i data-lucide="keyboard" class="w-4 h-4 text-[#8aa2f2] shrink-0"></i>
+          <div>
+            <div class="font-semibold text-white">操作方式</div>
+            <div class="text-[11px] text-[#a09eae]">WASD / 方向键 / 滑动</div>
+          </div>
+        </div>
+      </div>
+
+      <div class="flex gap-2.5">
+        <button id="btn-start" class="btn-primary flex-1 py-3.5 rounded-2xl text-sm sm:text-base flex items-center justify-center gap-2">
+          <i data-lucide="play" class="w-4 h-4 fill-current"></i>
+          开始奔跑
+        </button>
+        <button id="btn-menu-lb" class="btn-ghost px-4 py-3.5 rounded-2xl text-sm flex items-center justify-center gap-1.5">
+          <i data-lucide="trophy" class="w-4 h-4 text-[#fbbf24]"></i>
+          榜单
+        </button>
+        <button id="btn-menu-scene" class="btn-ghost px-3.5 py-3.5 rounded-2xl text-sm flex items-center justify-center gap-1.5" title="切换场景底座">
+          <i data-lucide="layers" class="w-4 h-4 text-[#38bdf8]"></i>
+          场景
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Pause Overlay -->
+  <div id="overlay-pause" class="hidden fixed inset-0 z-30 flex items-center justify-center p-4 bg-[#131217]/75 backdrop-blur-sm">
+    <div class="glass rounded-3xl max-w-xs w-full p-6 text-center shadow-2xl">
+      <h2 class="text-xl font-bold text-white mb-1">游戏已暂停</h2>
+      <p class="text-xs text-[#a09eae] mb-5">深呼吸，准备继续加速</p>
+      <div class="flex flex-col gap-2.5">
+        <button id="btn-resume" class="btn-primary py-3 rounded-2xl text-sm">继续奔跑</button>
+        <button id="btn-restart-pause" class="btn-ghost py-3 rounded-2xl text-sm">重新开始</button>
+        <button id="btn-home-pause" class="btn-ghost py-2.5 rounded-2xl text-xs text-[#a09eae]">返回主界面</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Revive Prompt Overlay -->
+  <div id="overlay-revive" class="hidden fixed inset-0 z-30 flex items-center justify-center p-4 bg-[#131217]/80 backdrop-blur-md">
+    <div class="glass rounded-3xl max-w-sm w-full p-6 text-center shadow-2xl border-[#8aa2f2]/40">
+      <div class="w-12 h-12 mx-auto mb-3 rounded-2xl bg-[#fbbf24]/15 border border-[#fbbf24]/40 flex items-center justify-center">
+        <i data-lucide="zap" class="w-6 h-6 text-[#fbbf24]"></i>
+      </div>
+      <h2 id="revive-title" class="text-lg font-bold text-white mb-1">被稽查员抓住了！</h2>
+      <p class="text-xs text-[#a09eae] mb-4">本局还有 <strong class="text-[#fbbf24]">1 次复活机会</strong>，将清空前方障碍并甩开追兵</p>
+      <div class="mono text-3xl font-extrabold text-[#8aa2f2] mb-4" id="revive-countdown">5</div>
+      <div class="flex gap-2.5">
+        <button id="btn-revive" class="btn-primary flex-1 py-3 rounded-2xl text-sm flex items-center justify-center gap-1.5">
+          <i data-lucide="zap" class="w-4 h-4"></i>
+          立即复活
+        </button>
+        <button id="btn-skip-revive" class="btn-ghost px-4 py-3 rounded-2xl text-sm text-[#a09eae]">结算</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Game Over Overlay -->
+  <div id="overlay-gameover" class="hidden fixed inset-0 z-30 flex items-center justify-center p-4 bg-[#131217]/80 backdrop-blur-md">
+    <div class="glass rounded-3xl max-w-md w-full p-6 shadow-2xl">
+      <div class="flex items-center justify-between mb-3">
+        <span id="go-reason" class="text-xs font-semibold px-2.5 py-1 rounded-full bg-[#f43f5e]/15 text-[#fda4af] border border-[#f43f5e]/30">
+          追逐结束
+        </span>
+        <span id="go-new-record" class="hidden text-xs font-bold px-2.5 py-1 rounded-full bg-[#fbbf24]/20 text-[#fbbf24] border border-[#fbbf24]/40">
+          NEW BEST!
+        </span>
+      </div>
+
+      <div class="text-center py-3 mb-4 rounded-2xl bg-white/[0.03] border border-white/10">
+        <div class="text-[11px] uppercase tracking-wider text-[#a09eae]">最终得分</div>
+        <div id="go-score" class="mono text-4xl font-extrabold text-white mt-1">0</div>
+      </div>
+
+      <div class="grid grid-cols-3 gap-2 mb-4 text-center">
+        <div class="rounded-xl bg-white/[0.03] p-2.5 border border-white/5">
+          <div class="text-[10px] text-[#a09eae]">金币</div>
+          <div id="go-coins" class="mono text-sm font-bold text-[#fbbf24] mt-0.5">0</div>
+        </div>
+        <div class="rounded-xl bg-white/[0.03] p-2.5 border border-white/5">
+          <div class="text-[10px] text-[#a09eae]">距离</div>
+          <div id="go-dist" class="mono text-sm font-bold text-white mt-0.5">0m</div>
+        </div>
+        <div class="rounded-xl bg-white/[0.03] p-2.5 border border-white/5">
+          <div class="text-[10px] text-[#a09eae]">最高速度</div>
+          <div id="go-maxspeed" class="mono text-sm font-bold text-[#8aa2f2] mt-0.5">0 km/h</div>
+        </div>
+      </div>
+
+      <!-- Leaderboard Submit (Worker-ready) -->
+      <div class="mb-4">
+        <label class="block text-[11px] text-[#a09eae] mb-1.5">提交到全站跑酷排行榜</label>
+        <div class="flex gap-2">
+          <input id="lb-name-input" maxlength="16" placeholder="输入你的昵称" class="flex-1 bg-white/5 border border-white/15 rounded-xl px-3 py-2 text-xs text-white focus:outline-none focus:border-[#8aa2f2]" />
+          <button id="btn-submit-score" class="btn-ghost px-3.5 py-2 rounded-xl text-xs font-semibold text-[#8aa2f2] border-[#8aa2f2]/40">
+            上榜
+          </button>
+        </div>
+        <div id="lb-submit-msg" class="text-[11px] text-[#38bdf8] mt-1 hidden"></div>
+      </div>
+
+      <div class="flex gap-2.5">
+        <button id="btn-retry" class="btn-primary flex-1 py-3.5 rounded-2xl text-sm flex items-center justify-center gap-2">
+          <i data-lucide="rotate-ccw" class="w-4 h-4"></i>
+          再来一局
+        </button>
+        <button id="btn-go-lb" class="btn-ghost px-4 py-3.5 rounded-2xl text-sm">排行榜</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Leaderboard Modal -->
+  <div id="overlay-lb" class="hidden fixed inset-0 z-40 flex items-center justify-center p-4 bg-[#131217]/80 backdrop-blur-md">
+    <div class="glass rounded-3xl max-w-md w-full p-6 shadow-2xl">
+      <div class="flex items-center justify-between mb-4">
+        <div class="flex items-center gap-2">
+          <i data-lucide="trophy" class="w-5 h-5 text-[#fbbf24]"></i>
+          <h2 class="text-lg font-bold text-white">Metro Rush 排行榜</h2>
+        </div>
+        <button id="btn-close-lb" class="btn-ghost rounded-xl p-1.5">
+          <i data-lucide="x" class="w-4 h-4"></i>
+        </button>
+      </div>
+
+      <div id="lb-list" class="space-y-2 max-h-64 overflow-y-auto pr-1 mb-4"></div>
+
+      <div class="rounded-xl bg-white/[0.03] border border-white/10 p-3 text-[11px] text-[#a09eae] leading-relaxed">
+        <strong class="text-[#8aa2f2]">说明：</strong>榜单来自全站 Cloudflare Worker（<code class="text-white">board = metro</code>），按分数从高到低排列，同一昵称只保留最好成绩。
+      </div>
+    </div>
+  </div>
+
+  <!-- Scene Backdrop / World Model Modal -->
+  <div id="overlay-scene" class="hidden fixed inset-0 z-40 flex items-center justify-center p-4 bg-[#131217]/80 backdrop-blur-md">
+    <div class="glass rounded-3xl max-w-md w-full p-6 shadow-2xl border-white/10">
+      <div class="flex items-center justify-between mb-4">
+        <div class="flex items-center gap-2">
+          <i data-lucide="layers" class="w-5 h-5 text-[#38bdf8]"></i>
+          <h2 class="text-lg font-bold text-white">3D 场景底座切换</h2>
+        </div>
+        <button id="btn-close-scene" class="btn-ghost rounded-xl p-1.5">
+          <i data-lucide="x" class="w-4 h-4"></i>
+        </button>
+      </div>
+
+      <div class="space-y-2.5 mb-4">
+        <button id="mode-panorama" class="w-full text-left rounded-2xl p-3.5 border border-[#8aa2f2] bg-[#8aa2f2]/15 transition-all">
+          <div class="flex items-center justify-between">
+            <span class="text-sm font-bold text-white">方案 1 · 无缝霓虹城市全景 + 赛博站台</span>
+            <span id="badge-panorama" class="mono text-[10px] px-2 py-0.5 rounded-full bg-[#8aa2f2] text-[#0e0d12] font-bold">当前</span>
+          </div>
+          <p class="text-[11px] text-[#a09eae] mt-1">高质感夜景天际线无缝环绕穹顶并缓慢视差流动，搭配发光站台，轻量 60fps 无限跑酷。</p>
+        </button>
+
+        <button id="mode-worldmodel" class="w-full text-left rounded-2xl p-3.5 border border-white/10 bg-white/[0.03] transition-all">
+          <div class="flex items-center justify-between">
+            <span class="text-sm font-bold text-white">方案 2 · 3D 建筑群底座 / 导入世界模型 (.glb)</span>
+            <span id="badge-worldmodel" class="hidden mono text-[10px] px-2 py-0.5 rounded-full bg-[#38bdf8] text-[#0e0d12] font-bold">当前</span>
+          </div>
+          <p class="text-[11px] text-[#a09eae] mt-1">在轨道两侧循环渲染立体建筑群装饰层，并支持导入外部世界模型导出的 .glb/.gltf 场景。</p>
+        </button>
+      </div>
+
+      <div id="glb-upload-box" class="rounded-2xl bg-white/[0.03] border border-white/10 p-3.5 space-y-3">
+        <div class="flex items-center justify-between gap-2">
+          <div class="text-xs font-semibold text-white">导入自定义 .glb / .gltf（可选）</div>
+          <label class="btn-ghost px-3 py-1.5 rounded-xl text-xs cursor-pointer text-[#38bdf8] border-[#38bdf8]/40">
+            选择模型文件
+            <input id="glb-file-input" type="file" accept=".glb,.gltf" class="hidden" />
+          </label>
+        </div>
+        <div id="glb-status" class="text-[11px] text-[#a09eae]">未上传自定义模型，当前使用内置 3D 立体车站建筑群示例。</div>
+        <div class="grid grid-cols-2 gap-3 pt-1">
+          <div>
+            <div class="flex justify-between text-[10px] text-[#a09eae] mb-1">
+              <span>模型缩放</span><span id="glb-scale-val" class="mono text-white">1.0x</span>
+            </div>
+            <input id="glb-scale" type="range" min="0.2" max="4" step="0.1" value="1" class="w-full accent-[#38bdf8]" />
+          </div>
+          <div>
+            <div class="flex justify-between text-[10px] text-[#a09eae] mb-1">
+              <span>轨道外扩间距</span><span id="glb-offset-val" class="mono text-white">13m</span>
+            </div>
+            <input id="glb-offset" type="range" min="9" max="28" step="1" value="13" class="w-full accent-[#38bdf8]" />
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    // =========================================================
+    // 1. Web Audio API 合成音效引擎（零外部音频文件）
+    // =========================================================
+    class SoundEngine {
+      constructor() {
+        this.ctx = null;
+        this.muted = false;
+        this.coinStreak = 0;
+        this.lastCoinTime = 0;
+      }
+      unlock() {
+        if (!this.ctx) {
+          const AudioCtx = window.AudioContext || window.webkitAudioContext;
+          if (AudioCtx) this.ctx = new AudioCtx();
+        }
+        if (this.ctx && this.ctx.state === 'suspended') {
+          this.ctx.resume().catch(() => {});
+        }
+      }
+      toggleMute() {
+        this.muted = !this.muted;
+        return this.muted;
+      }
+      _tone(freq, endFreq, dur, type = 'sine', vol = 0.16, delay = 0) {
+        if (this.muted || !this.ctx) return;
+        const now = this.ctx.currentTime + delay;
+        const osc = this.ctx.createOscillator();
+        const gain = this.ctx.createGain();
+        osc.type = type;
+        osc.frequency.setValueAtTime(freq, now);
+        if (endFreq !== freq) {
+          osc.frequency.exponentialRampToValueAtTime(Math.max(20, endFreq), now + dur);
+        }
+        gain.gain.setValueAtTime(0.0001, now);
+        gain.gain.linearRampToValueAtTime(vol, now + 0.01);
+        gain.gain.exponentialRampToValueAtTime(0.0001, now + dur);
+        osc.connect(gain);
+        gain.connect(this.ctx.destination);
+        osc.start(now);
+        osc.stop(now + dur + 0.02);
+      }
+      playCoin() {
+        const now = performance.now();
+        if (now - this.lastCoinTime < 450) {
+          this.coinStreak = Math.min(this.coinStreak + 1, 10);
+        } else {
+          this.coinStreak = 0;
+        }
+        this.lastCoinTime = now;
+        const base = 720 + this.coinStreak * 45;
+        this._tone(base, base * 1.35, 0.09, 'triangle', 0.14);
+        this._tone(base * 1.5, base * 1.5, 0.08, 'sine', 0.09, 0.05);
+      }
+      playJump() {
+        this._tone(220, 540, 0.14, 'sine', 0.14);
+      }
+      playSlide() {
+        this._tone(340, 130, 0.13, 'triangle', 0.12);
+      }
+      playLane() {
+        this._tone(280, 360, 0.06, 'sine', 0.07);
+      }
+      playStumble() {
+        this._tone(180, 75, 0.22, 'sawtooth', 0.18);
+        this._tone(620, 480, 0.15, 'square', 0.07, 0.08);
+      }
+      playPowerup() {
+        this._tone(440, 660, 0.1, 'triangle', 0.15, 0);
+        this._tone(660, 880, 0.14, 'triangle', 0.15, 0.08);
+        this._tone(880, 1180, 0.18, 'sine', 0.14, 0.16);
+      }
+      playJetpack() {
+        this._tone(180, 720, 0.35, 'sawtooth', 0.14);
+        this._tone(320, 960, 0.4, 'triangle', 0.12, 0.06);
+      }
+      playShieldBreak() {
+        this._tone(680, 160, 0.26, 'sawtooth', 0.18);
+        this._tone(960, 240, 0.22, 'triangle', 0.12, 0.04);
+      }
+      playRevive() {
+        [523, 659, 784, 1046].forEach((f, i) => {
+          this._tone(f, f * 1.05, 0.15, 'triangle', 0.15, i * 0.06);
+        });
+      }
+      playCrash() {
+        this._tone(160, 42, 0.38, 'sawtooth', 0.24);
+        this._tone(110, 35, 0.4, 'square', 0.16, 0.04);
+      }
+    }
+
+    const sfx = new SoundEngine();
+
+    // =========================================================
+    // 2. 排行榜（已接到站点自建的 Cloudflare Worker）
+    // =========================================================
+    const LB_KEY = 'liv_metro_rush_lb_v1';
+    const BEST_KEY = 'liv_metro_rush_best_v1';
+    const WORKER = (window.METRO_WORKER || '').replace(/\/+$/, '');
+    const BOARD = 'metro';
+    // 远端榜单缓存（同步读取，异步刷新）
+    let LB_CACHE = [];
+
+    function loadLeaderboard() {
+      return LB_CACHE.slice();
+    }
+
+    async function refreshLeaderboard() {
+      if (!WORKER) return
+      try {
+        const res = await fetch(`${WORKER}/scores?board=${BOARD}`, { cache: 'no-store' })
+        const data = await res.json()
+        window.__metroLbDegraded = Boolean(data && data.degraded)
+        if (data && data.ok && Array.isArray(data.scores)) {
+          LB_CACHE = data.scores.slice(0, 20).map((s) => ({
+            name: s.name,
+            score: s.score,
+            coins: s.coins || 0,
+            maxSpeed: s.maxSpeed || 0,
+            ts: s.ts,
+          }))
+          // 弹窗开着就顺手重画
+          const modal = document.getElementById('overlay-lb')
+          if (modal && !modal.classList.contains('hidden')) renderLeaderboardModal()
+        }
+      } catch (e) {
+        /* 离线时保持缓存 */
+      }
+    }
+
+    function saveLeaderboard() {
+      /* 远端榜单不需要本地持久化 */
+    }
+
+    function getBestScore() {
+      try {
+        return Number(localStorage.getItem(BEST_KEY) || 0);
+      } catch (e) {
+        return 0;
+      }
+    }
+
+    function setBestScore(val) {
+      try {
+        localStorage.setItem(BEST_KEY, String(Math.floor(val)));
+      } catch (e) {}
+    }
+
+    /** 提交成绩到 Worker（board = metro）。失败时抛出，由调用方提示 */
+    async function submitLeaderboardScore(entry) {
+      if (!WORKER) throw new Error('no-worker')
+      const res = await fetch(`${WORKER}/scores`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          name: entry.name,
+          score: Math.round(entry.score),
+          board: BOARD,
+          coins: entry.coins || 0,
+          maxSpeed: entry.maxSpeed || 0,
+          distance: entry.distance || 0,
+        }),
+      })
+      const data = await res.json().catch(() => ({}))
+      if (!res.ok || !data.ok) throw new Error(data.error || 'submit-failed')
+      await refreshLeaderboard()
+      // 通知外层 React 页面（同步刷新页面下方的排行榜）
+      try {
+        window.parent?.postMessage({ type: 'metro:submitted', name: entry.name, score: Math.round(entry.score) }, '*')
+      } catch (e) {}
+      return loadLeaderboard()
+    }
+
+    // =========================================================
+    // 3. Three.js 3D 地铁跑酷引擎
+    // =========================================================
+    const LANES = [-4.2, 0, 4.2];
+    const container = document.getElementById('game-container');
+
+    const scene = new THREE.Scene();
+    scene.background = new THREE.Color(0x131217);
+    scene.fog = new THREE.FogExp2(0x131217, 0.0105);
+
+    // 动态弯道着色器 Uniform（让长轨道、站台、立柱、障碍与远景天际线同步弯曲）
+    const worldCurveUniforms = {
+      uCurveX: { value: 0.0 },
+      uCurveY: { value: 0.35 }
+    };
+    function applyWorldCurve(mat) {
+      mat.onBeforeCompile = (shader) => {
+        shader.uniforms.uCurveX = worldCurveUniforms.uCurveX;
+        shader.uniforms.uCurveY = worldCurveUniforms.uCurveY;
+        shader.vertexShader =
+          'uniform float uCurveX;\nuniform float uCurveY;\n' +
+          shader.vertexShader.replace(
+            '#include <project_vertex>',
+            `vec4 wp = vec4( transformed, 1.0 );
+            #ifdef USE_INSTANCING
+              wp = instanceMatrix * wp;
+            #endif
+            wp = modelMatrix * wp;
+            float curveDz = max(0.0, -wp.z);
+            wp.x += uCurveX * curveDz * curveDz * 0.00052;
+            wp.y -= uCurveY * curveDz * curveDz * 0.00016;
+            vec4 mvPosition = viewMatrix * wp;
+            gl_Position = projectionMatrix * mvPosition;`
+          );
+      };
+      return mat;
+    }
+
+    // 方案 1：全画幅无接缝霓虹城市天际线（柔和流动视差 + 星空微粒）
+    const cyberHorizonGroup = new THREE.Group();
+    scene.add(cyberHorizonGroup);
+
+    const panoTextureUrl = "./assets/skyline_panorama.jpg";
+    const panoTex = new THREE.TextureLoader().load(panoTextureUrl);
+    panoTex.wrapS = THREE.RepeatWrapping;
+    panoTex.wrapT = THREE.ClampToEdgeWrapping;
+    panoTex.repeat.set(1.5, 1);
+
+    const panoDome = new THREE.Mesh(
+      new THREE.CylinderGeometry(118, 118, 82, 64, 1, true, Math.PI * 0.25, Math.PI * 1.5),
+      new THREE.MeshBasicMaterial({
+        map: panoTex,
+        side: THREE.BackSide,
+        fog: false,
+        transparent: true,
+        opacity: 0.94
+      })
+    );
+    panoDome.position.set(0, 22, -24);
+    cyberHorizonGroup.add(panoDome);
+
+    const starGeo = new THREE.BufferGeometry();
+    const starPos = new Float32Array(220 * 3);
+    for (let i = 0; i < 220; i++) {
+      starPos[i * 3] = (Math.random() - 0.5) * 140;
+      starPos[i * 3 + 1] = 12 + Math.random() * 44;
+      starPos[i * 3 + 2] = -25 - Math.random() * 120;
+    }
+    starGeo.setAttribute('position', new THREE.BufferAttribute(starPos, 3));
+    const starField = new THREE.Points(
+      starGeo,
+      new THREE.PointsMaterial({ color: 0xa5b4fc, size: 0.3, transparent: true, opacity: 0.65 })
+    );
+    cyberHorizonGroup.add(starField);
+
+    // 更宽敞的发光赛博站台边缘
+    const platformMat = applyWorldCurve(new THREE.MeshStandardMaterial({ color: 0x1b1a26, roughness: 0.65, metalness: 0.25 }));
+    const platformEdgeMat = applyWorldCurve(new THREE.MeshBasicMaterial({ color: 0x38bdf8, transparent: true, opacity: 0.55 }));
+    [-8.2, 8.2].forEach((px) => {
+      const deck = new THREE.Mesh(new THREE.BoxGeometry(3.2, 0.55, 220, 1, 1, 64), platformMat);
+      deck.position.set(px, 0.27, -85);
+      deck.receiveShadow = true;
+      scene.add(deck);
+      const edge = new THREE.Mesh(new THREE.BoxGeometry(0.12, 0.12, 220, 1, 1, 64), platformEdgeMat);
+      edge.position.set(px + (px < 0 ? 1.58 : -1.58), 0.52, -85);
+      scene.add(edge);
+    });
+
+    // 方案 2：世界模型 / 外部 .glb 立体建筑装饰层
+    const worldModelGroup = new THREE.Group();
+    worldModelGroup.visible = false;
+    scene.add(worldModelGroup);
+    const worldModelTiles = [];
+    let customGlbTemplate = null;
+    let sceneBackdropMode = 'panorama'; // 'panorama' | 'worldmodel'
+    let worldModelScale = 1.0;
+    let worldModelOffset = 13;
+
+    function buildDefaultWorldBlock() {
+      const block = new THREE.Group();
+      const bMat = applyWorldCurve(new THREE.MeshStandardMaterial({ color: 0x1e2030, roughness: 0.5, metalness: 0.45 }));
+      const winCyan = applyWorldCurve(new THREE.MeshBasicMaterial({ color: 0x38bdf8 }));
+      const winIndigo = applyWorldCurve(new THREE.MeshBasicMaterial({ color: 0x8aa2f2 }));
+      [-1, 1].forEach((side) => {
+        const h1 = 12 + Math.random() * 10;
+        const tower = new THREE.Mesh(makeRoundedBoxGeo(5.2, h1, 6.4, 0.45, 3), bMat);
+        tower.position.set(side * worldModelOffset, h1 / 2, 0);
+        block.add(tower);
+
+        const band = new THREE.Mesh(
+          makeRoundedBoxGeo(5.32, 0.35, 6.5, 0.08, 2),
+          side < 0 ? winIndigo : winCyan
+        );
+        band.position.set(side * worldModelOffset, h1 * 0.65, 0);
+        block.add(band);
+
+        const subH = 6 + Math.random() * 4;
+        const annex = new THREE.Mesh(makeRoundedBoxGeo(3.6, subH, 4.2, 0.35, 3), bMat);
+        annex.position.set(side * (worldModelOffset + 4.8), subH / 2, 3.2);
+        block.add(annex);
+      });
+      return block;
+    }
+
+    function rebuildWorldModelTiles() {
+      worldModelTiles.forEach((t) => worldModelGroup.remove(t));
+      worldModelTiles.length = 0;
+      for (let z = 12; z > -156; z -= 24) {
+        let tile;
+        if (customGlbTemplate) {
+          tile = new THREE.Group();
+          [-1, 1].forEach((side) => {
+            const clone = customGlbTemplate.clone();
+            clone.scale.setScalar(worldModelScale);
+            clone.position.set(side * worldModelOffset, 0, 0);
+            if (side > 0) clone.rotation.y = Math.PI;
+            tile.add(clone);
+          });
+        } else {
+          tile = buildDefaultWorldBlock();
+        }
+        tile.position.z = z;
+        worldModelGroup.add(tile);
+        worldModelTiles.push(tile);
+      }
+    }
+    rebuildWorldModelTiles();
+
+    const camera = new THREE.PerspectiveCamera(62, window.innerWidth / window.innerHeight, 0.1, 180);
+    camera.position.set(0, 5.1, 9.2);
+    camera.lookAt(0, 1.6, -12);
+
+    const renderer = new THREE.WebGLRenderer({ antialias: true, powerPreference: 'high-performance' });
+    renderer.setSize(window.innerWidth, window.innerHeight);
+    renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
+    renderer.shadowMap.enabled = true;
+    renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+    container.appendChild(renderer.domElement);
+
+    // Lights
+    const hemiLight = new THREE.HemisphereLight(0x9fb4ff, 0x1a1824, 0.85);
+    scene.add(hemiLight);
+
+    const dirLight = new THREE.DirectionalLight(0xeef2ff, 1.05);
+    dirLight.position.set(8, 18, 10);
+    dirLight.castShadow = true;
+    dirLight.shadow.mapSize.set(1024, 1024);
+    dirLight.shadow.camera.near = 2;
+    dirLight.shadow.camera.far = 50;
+    dirLight.shadow.camera.left = -12;
+    dirLight.shadow.camera.right = 12;
+    dirLight.shadow.camera.top = 12;
+    dirLight.shadow.camera.bottom = -12;
+    scene.add(dirLight);
+
+    const neonBackLight = new THREE.PointLight(0x8aa2f2, 1.5, 28);
+    neonBackLight.position.set(0, 5, 4);
+    scene.add(neonBackLight);
+
+    // Ground & Tracks
+    const trackGroup = new THREE.Group();
+    scene.add(trackGroup);
+
+    const groundGeo = new THREE.PlaneGeometry(24, 220, 8, 64);
+    const groundMat = applyWorldCurve(new THREE.MeshStandardMaterial({ color: 0x181720, roughness: 0.9, metalness: 0.15 }));
+    const ground = new THREE.Mesh(groundGeo, groundMat);
+    ground.rotation.x = -Math.PI / 2;
+    ground.position.z = -85;
+    ground.receiveShadow = true;
+    trackGroup.add(ground);
+
+    // 3 Rail Pairs + Glowing Center Guide Strips
+    const railMat = applyWorldCurve(new THREE.MeshStandardMaterial({ color: 0x525066, metalness: 0.85, roughness: 0.25 }));
+    const guideMat = applyWorldCurve(new THREE.MeshBasicMaterial({ color: 0x8aa2f2, transparent: true, opacity: 0.22 }));
+    LANES.forEach((lx) => {
+      [-0.85, 0.85].forEach((offset) => {
+        const rail = new THREE.Mesh(new THREE.BoxGeometry(0.12, 0.12, 220, 1, 1, 64), railMat);
+        rail.position.set(lx + offset, 0.06, -85);
+        trackGroup.add(rail);
+      });
+      const strip = new THREE.Mesh(new THREE.PlaneGeometry(0.14, 220, 1, 64), guideMat);
+      strip.rotation.x = -Math.PI / 2;
+      strip.position.set(lx, 0.02, -85);
+      trackGroup.add(strip);
+    });
+
+    // Scrolling Sleepers & Side Neon Pillars
+    const sleepers = [];
+    const sleeperGeo = new THREE.BoxGeometry(2.3, 0.06, 0.35);
+    const sleeperMat = applyWorldCurve(new THREE.MeshStandardMaterial({ color: 0x262433, roughness: 0.85 }));
+    for (let z = 12; z > -150; z -= 3.2) {
+      const row = new THREE.Group();
+      LANES.forEach((lx) => {
+        const s = new THREE.Mesh(sleeperGeo, sleeperMat);
+        s.position.set(lx, 0.03, 0);
+        row.add(s);
+      });
+      row.position.z = z;
+      scene.add(row);
+      sleepers.push(row);
+    }
+
+    // =========================================================
+    // 3.5 圆润几何体辅助函数（告别生硬方块）
+    // =========================================================
+    function makeRoundedBoxGeo(w, h, d, r = 0.14, segs = 4) {
+      const shape = new THREE.Shape();
+      const hw = w / 2 - r;
+      const hh = h / 2 - r;
+      shape.moveTo(-hw, -hh - r);
+      shape.lineTo(hw, -hh - r);
+      shape.quadraticCurveTo(hw + r, -hh - r, hw + r, -hh);
+      shape.lineTo(hw + r, hh);
+      shape.quadraticCurveTo(hw + r, hh + r, hw, hh + r);
+      shape.lineTo(-hw, hh + r);
+      shape.quadraticCurveTo(-hw - r, hh + r, -hw - r, hh);
+      shape.lineTo(-hw - r, -hh);
+      shape.quadraticCurveTo(-hw - r, -hh - r, -hw, -hh - r);
+      const depth = Math.max(0.05, d - r * 2);
+      const geo = new THREE.ExtrudeGeometry(shape, {
+        depth,
+        bevelEnabled: true,
+        bevelThickness: r,
+        bevelSize: r,
+        bevelSegments: segs,
+        curveSegments: segs
+      });
+      geo.center();
+      return geo;
+    }
+
+    function makeCapsuleMesh(radius, length, mat) {
+      const g = new THREE.Group();
+      const cyl = new THREE.Mesh(new THREE.CylinderGeometry(radius, radius * 0.92, length, 14), mat);
+      g.add(cyl);
+      const topCap = new THREE.Mesh(new THREE.SphereGeometry(radius, 14, 10), mat);
+      topCap.position.y = length / 2;
+      g.add(topCap);
+      const botCap = new THREE.Mesh(new THREE.SphereGeometry(radius * 0.92, 14, 10), mat);
+      botCap.position.y = -length / 2;
+      g.add(botCap);
+      return g;
+    }
+
+    // Side Cyber Metro Pillars, Overhead Arches & City Silhouettes
+    const pillars = [];
+    const pillarMat = applyWorldCurve(new THREE.MeshStandardMaterial({ color: 0x222130, roughness: 0.55, metalness: 0.35 }));
+    const pillarGlowMat = applyWorldCurve(new THREE.MeshBasicMaterial({ color: 0x8aa2f2 }));
+    const pillarCyanMat = applyWorldCurve(new THREE.MeshBasicMaterial({ color: 0x38bdf8 }));
+    const archGeo = new THREE.TorusGeometry(9.4, 0.22, 10, 36, Math.PI);
+    const colGeo = new THREE.CylinderGeometry(0.38, 0.44, 7.2, 16);
+    const ringGeo = new THREE.TorusGeometry(0.46, 0.06, 8, 20);
+    for (let z = 10; z > -160; z -= 14) {
+      const bay = new THREE.Group();
+      [-9.4, 9.4].forEach((px, sideIdx) => {
+        const col = new THREE.Mesh(colGeo, pillarMat);
+        col.position.set(px, 3.6, 0);
+        bay.add(col);
+        const ring = new THREE.Mesh(ringGeo, sideIdx === 0 ? pillarGlowMat : pillarCyanMat);
+        ring.rotation.x = Math.PI / 2;
+        ring.position.set(px, 5.2, 0);
+        bay.add(ring);
+        const strip = new THREE.Mesh(
+          new THREE.CylinderGeometry(0.06, 0.06, 4.6, 10),
+          sideIdx === 0 ? pillarGlowMat : pillarCyanMat
+        );
+        strip.position.set(px + (sideIdx === 0 ? 0.38 : -0.38), 3.2, 0);
+        bay.add(strip);
+      });
+      if (Math.abs(z) % 28 === 10 || Math.abs(z) % 28 === 4) {
+        const arch = new THREE.Mesh(archGeo, pillarMat);
+        arch.position.set(0, 8.2, 0);
+        bay.add(arch);
+      }
+      bay.position.set(0, 0, z);
+      scene.add(bay);
+      pillars.push(bay);
+    }
+
+    // =========================================================
+    // 4. 圆润拟人化角色 & 追击者（稽查员）模型
+    // =========================================================
+    function buildRunnerModel(accentColor, isChaser = false) {
+      const root = new THREE.Group();
+      const bodyGroup = new THREE.Group();
+      root.add(bodyGroup);
+
+      const suitMat = new THREE.MeshStandardMaterial({
+        color: isChaser ? 0x2d1e2b : 0x272b45,
+        roughness: 0.42,
+        metalness: 0.28
+      });
+      const pantsMat = new THREE.MeshStandardMaterial({
+        color: isChaser ? 0x1e1620 : 0x1c1e30,
+        roughness: 0.55,
+        metalness: 0.15
+      });
+      const glowMat = new THREE.MeshBasicMaterial({ color: accentColor });
+      const skinMat = new THREE.MeshStandardMaterial({ color: 0xf4c794, roughness: 0.55 });
+      const shoeMat = new THREE.MeshStandardMaterial({ color: 0xf8fafc, roughness: 0.35 });
+
+      // 圆润躯干（胶囊/倒角造型）
+      const torsoGeo = makeRoundedBoxGeo(0.72, 0.92, 0.44, 0.16, 4);
+      const torso = new THREE.Mesh(torsoGeo, suitMat);
+      torso.position.y = 1.44;
+      torso.castShadow = true;
+      bodyGroup.add(torso);
+
+      // 弧形背包 / 推进器
+      const packGeo = makeRoundedBoxGeo(0.46, 0.58, 0.24, 0.1, 3);
+      const pack = new THREE.Mesh(packGeo, glowMat);
+      pack.position.set(0, 1.46, 0.24);
+      bodyGroup.add(pack);
+
+      // 球形头部 + 弧形护目镜 + 耳机/警帽
+      const head = new THREE.Mesh(new THREE.SphereGeometry(0.3, 22, 18), isChaser ? suitMat : skinMat);
+      head.position.y = 2.22;
+      head.castShadow = true;
+      bodyGroup.add(head);
+
+      const visor = new THREE.Mesh(
+        new THREE.CylinderGeometry(0.31, 0.31, 0.14, 20, 1, false, Math.PI * 0.65, Math.PI * 0.7),
+        glowMat
+      );
+      visor.position.set(0, 2.24, 0);
+      bodyGroup.add(visor);
+
+      if (isChaser) {
+        const cap = new THREE.Mesh(new THREE.SphereGeometry(0.32, 18, 12, 0, Math.PI * 2, 0, Math.PI * 0.55), suitMat);
+        cap.position.y = 2.26;
+        bodyGroup.add(cap);
+        const beacon = new THREE.Mesh(new THREE.SphereGeometry(0.11, 14, 12), glowMat);
+        beacon.position.y = 2.6;
+        bodyGroup.add(beacon);
+      } else {
+        // 潮酷头戴式耳机弧 + 耳罩
+        const band = new THREE.Mesh(new THREE.TorusGeometry(0.32, 0.04, 8, 20, Math.PI), glowMat);
+        band.position.y = 2.24;
+        bodyGroup.add(band);
+        [-0.31, 0.31].forEach((ex) => {
+          const cup = new THREE.Mesh(new THREE.SphereGeometry(0.1, 12, 10), glowMat);
+          cup.scale.set(0.6, 1, 1);
+          cup.position.set(ex, 2.22, 0);
+          bodyGroup.add(cup);
+        });
+      }
+
+      // 胶囊手臂（以肩部为枢轴）
+      const leftArm = new THREE.Group();
+      leftArm.position.set(-0.48, 1.78, 0);
+      const lArmMesh = makeCapsuleMesh(0.1, 0.54, suitMat);
+      lArmMesh.position.y = -0.28;
+      leftArm.add(lArmMesh);
+      bodyGroup.add(leftArm);
+
+      const rightArm = new THREE.Group();
+      rightArm.position.set(0.48, 1.78, 0);
+      const rArmMesh = makeCapsuleMesh(0.1, 0.54, suitMat);
+      rArmMesh.position.y = -0.28;
+      rightArm.add(rArmMesh);
+      bodyGroup.add(rightArm);
+
+      // 胶囊双腿 + 圆润球鞋（以胯部为枢轴）
+      const leftLeg = new THREE.Group();
+      leftLeg.position.set(-0.2, 0.96, 0);
+      const lLegMesh = makeCapsuleMesh(0.12, 0.68, pantsMat);
+      lLegMesh.position.y = -0.36;
+      leftLeg.add(lLegMesh);
+      const lShoe = new THREE.Mesh(makeRoundedBoxGeo(0.26, 0.16, 0.38, 0.06, 3), shoeMat);
+      lShoe.position.set(0, -0.78, -0.06);
+      leftLeg.add(lShoe);
+      bodyGroup.add(leftLeg);
+
+      const rightLeg = new THREE.Group();
+      rightLeg.position.set(0.2, 0.96, 0);
+      const rLegMesh = makeCapsuleMesh(0.12, 0.68, pantsMat);
+      rLegMesh.position.y = -0.36;
+      rightLeg.add(rLegMesh);
+      const rShoe = new THREE.Mesh(makeRoundedBoxGeo(0.26, 0.16, 0.38, 0.06, 3), shoeMat);
+      rShoe.position.set(0, -0.78, -0.06);
+      rightLeg.add(rShoe);
+      bodyGroup.add(rightLeg);
+
+      // 追击者警灯
+      let siren = null;
+      if (isChaser) {
+        siren = new THREE.PointLight(0xf43f5e, 2.4, 10);
+        siren.position.set(0, 2.85, 0);
+        bodyGroup.add(siren);
+      }
+
+      return { root, bodyGroup, leftArm, rightArm, leftLeg, rightLeg, siren };
+    }
+
+    const playerModel = buildRunnerModel(0x8aa2f2, false);
+    scene.add(playerModel.root);
+
+    // 能量护盾球体（柔和半透明光罩 + 双光环）
+    const shieldAura = new THREE.Group();
+    const shieldBubble = new THREE.Mesh(
+      new THREE.SphereGeometry(1.52, 28, 22),
+      new THREE.MeshBasicMaterial({ color: 0x38bdf8, transparent: true, opacity: 0.16 })
+    );
+    const shieldRing = new THREE.Mesh(
+      new THREE.TorusGeometry(1.5, 0.04, 10, 36),
+      new THREE.MeshBasicMaterial({ color: 0x38bdf8, transparent: true, opacity: 0.7 })
+    );
+    shieldRing.rotation.x = Math.PI / 2;
+    shieldAura.add(shieldBubble);
+    shieldAura.add(shieldRing);
+    shieldAura.position.y = 1.35;
+    shieldAura.visible = false;
+    playerModel.root.add(shieldAura);
+
+    // 磁铁光环
+    const magnetAura = new THREE.Mesh(
+      new THREE.TorusGeometry(1.28, 0.05, 10, 32),
+      new THREE.MeshBasicMaterial({ color: 0xfb7185, transparent: true, opacity: 0.78 })
+    );
+    magnetAura.rotation.x = Math.PI / 2;
+    magnetAura.position.y = 0.25;
+    magnetAura.visible = false;
+    playerModel.root.add(magnetAura);
+
+    // 飞行背包双喷射火焰
+    const jetpackFlames = new THREE.Group();
+    [-0.16, 0.16].forEach((fx) => {
+      const cone = new THREE.Mesh(
+        new THREE.ConeGeometry(0.14, 0.65, 10),
+        new THREE.MeshBasicMaterial({ color: 0xf97316, transparent: true, opacity: 0.88 })
+      );
+      cone.rotation.x = Math.PI;
+      cone.position.set(fx, 1.05, 0.36);
+      jetpackFlames.add(cone);
+    });
+    jetpackFlames.visible = false;
+    playerModel.root.add(jetpackFlames);
+
+    // 弹跳鞋脚底荧光圈
+    const sneakerGlow = new THREE.Mesh(
+      new THREE.TorusGeometry(0.55, 0.045, 8, 24),
+      new THREE.MeshBasicMaterial({ color: 0x22c55e, transparent: true, opacity: 0.85 })
+    );
+    sneakerGlow.rotation.x = Math.PI / 2;
+    sneakerGlow.position.y = 0.08;
+    sneakerGlow.visible = false;
+    playerModel.root.add(sneakerGlow);
+
+    // 追击者模型
+    const chaserModel = buildRunnerModel(0xf43f5e, true);
+    chaserModel.root.position.set(0, 0, 12);
+    scene.add(chaserModel.root);
+
+    // =========================================================
+    // 5. 圆润流线型障碍物、金币、道具生成
+    // =========================================================
+    const obstacles = [];
+    const coins = [];
+    const powerups = [];
+    const particles = [];
+
+    const coinGeo = new THREE.CylinderGeometry(0.42, 0.42, 0.1, 24);
+    coinGeo.rotateX(Math.PI / 2);
+    const coinMat = applyWorldCurve(new THREE.MeshStandardMaterial({
+      color: 0xfbbf24,
+      emissive: 0xb45309,
+      emissiveIntensity: 0.45,
+      metalness: 0.85,
+      roughness: 0.18
+    }));
+
+    // 预生成圆润列车车厢几何体（带倒角车顶与流线边）
+    const trainStaticGeo = makeRoundedBoxGeo(2.42, 3.15, 9.4, 0.34, 4);
+    const trainMovingGeo = makeRoundedBoxGeo(2.42, 3.15, 10.8, 0.34, 4);
+    const lowBarGeo = new THREE.CylinderGeometry(0.24, 0.24, 2.1, 16);
+    lowBarGeo.rotateZ(Math.PI / 2);
+    const lowPostGeo = new THREE.CylinderGeometry(0.11, 0.13, 1.0, 12);
+    const highBeamGeo = makeRoundedBoxGeo(2.5, 1.2, 0.44, 0.2, 3);
+    const highPostGeo = new THREE.CylinderGeometry(0.09, 0.11, 2.75, 12);
+
+    function createObstacleMesh(type) {
+      const g = new THREE.Group();
+      if (type === 'low') {
+        // 圆管警戒护栏：可跳跃跨越
+        const barMat = new THREE.MeshStandardMaterial({ color: 0xf43f5e, roughness: 0.35, metalness: 0.2 });
+        const bar = new THREE.Mesh(lowBarGeo, barMat);
+        bar.position.y = 0.82;
+        bar.castShadow = true;
+        g.add(bar);
+        [-1.05, 1.05].forEach((px) => {
+          const cap = new THREE.Mesh(new THREE.SphereGeometry(0.24, 14, 10), barMat);
+          cap.position.set(px, 0.82, 0);
+          g.add(cap);
+          const post = new THREE.Mesh(lowPostGeo, new THREE.MeshStandardMaterial({ color: 0x475569, metalness: 0.6 }));
+          post.position.set(px * 0.88, 0.5, 0);
+          g.add(post);
+        });
+        const neonRing = new THREE.Mesh(
+          new THREE.CylinderGeometry(0.255, 0.255, 0.9, 16),
+          new THREE.MeshBasicMaterial({ color: 0xfbbf24 })
+        );
+        neonRing.rotation.z = Math.PI / 2;
+        neonRing.position.y = 0.82;
+        g.add(neonRing);
+        g.userData = { type: 'low', halfW: 1.1, height: 1.12, halfD: 0.35 };
+      } else if (type === 'high') {
+        // 圆角高架限高门：必须下滑钻过
+        const beam = new THREE.Mesh(
+          highBeamGeo,
+          new THREE.MeshStandardMaterial({ color: 0x334155, metalness: 0.5, roughness: 0.35 })
+        );
+        beam.position.y = 2.08;
+        beam.castShadow = true;
+        g.add(beam);
+        const neonEdge = new THREE.Mesh(
+          new THREE.CylinderGeometry(0.07, 0.07, 2.42, 12),
+          new THREE.MeshBasicMaterial({ color: 0xfb7185 })
+        );
+        neonEdge.rotation.z = Math.PI / 2;
+        neonEdge.position.y = 1.45;
+        g.add(neonEdge);
+        [-1.14, 1.14].forEach((px) => {
+          const leg = new THREE.Mesh(highPostGeo, new THREE.MeshStandardMaterial({ color: 0x475569, metalness: 0.5 }));
+          leg.position.set(px, 1.38, 0);
+          g.add(leg);
+        });
+        g.userData = { type: 'high', halfW: 1.2, minY: 1.35, height: 2.75, halfD: 0.35 };
+      } else {
+        // 流线型圆角地铁车厢
+        const isMoving = type === 'train_moving';
+        const len = isMoving ? 10.8 : 9.4;
+        const body = new THREE.Mesh(
+          isMoving ? trainMovingGeo : trainStaticGeo,
+          new THREE.MeshStandardMaterial({
+            color: isMoving ? 0x1e293b : 0x262538,
+            metalness: 0.5,
+            roughness: 0.28
+          })
+        );
+        body.position.y = 1.65;
+        body.castShadow = true;
+        body.receiveShadow = true;
+        g.add(body);
+
+        // 车身霓虹腰线
+        const stripe = new THREE.Mesh(
+          makeRoundedBoxGeo(2.48, 0.22, len - 0.3, 0.06, 2),
+          new THREE.MeshBasicMaterial({ color: isMoving ? 0x38bdf8 : 0x8aa2f2 })
+        );
+        stripe.position.y = 1.42;
+        g.add(stripe);
+
+        // 圆角挡风玻璃
+        const frontGlass = new THREE.Mesh(
+          makeRoundedBoxGeo(1.78, 0.88, 0.14, 0.12, 3),
+          new THREE.MeshBasicMaterial({ color: 0x0b1120 })
+        );
+        frontGlass.position.set(0, 2.32, len / 2 - 0.02);
+        g.add(frontGlass);
+
+        // 圆形前照灯
+        [-0.72, 0.72].forEach((hx) => {
+          const lamp = new THREE.Mesh(
+            new THREE.SphereGeometry(0.16, 14, 12),
+            new THREE.MeshBasicMaterial({ color: isMoving ? 0xfef08a : 0x8aa2f2 })
+          );
+          lamp.scale.set(1, 1, 0.5);
+          lamp.position.set(hx, 0.78, len / 2 - 0.02);
+          g.add(lamp);
+        });
+
+        g.userData = {
+          type,
+          halfW: 1.21,
+          height: 3.3,
+          halfD: len / 2,
+          extraSpeed: isMoving ? 10 : 0
+        };
+      }
+      g.traverse((ch) => {
+        if (ch.isMesh && ch.material) applyWorldCurve(ch.material);
+      });
+      return g;
+    }
+
+    function spawnCoin(x, y, z) {
+      const m = new THREE.Mesh(coinGeo, coinMat);
+      m.position.set(x, y, z);
+      // 高空金币（飞行背包航线）按高度判定；地面金币跳起来也能吃
+      m.userData.high = y > 2.2;
+      scene.add(m);
+      coins.push(m);
+    }
+
+    function spawnPowerup(kind, x, z) {
+      const g = new THREE.Group();
+      if (kind === 'magnet') {
+        const torus = new THREE.Mesh(
+          new THREE.TorusGeometry(0.42, 0.13, 10, 20, Math.PI),
+          new THREE.MeshBasicMaterial({ color: 0xfb7185 })
+        );
+        torus.rotation.z = Math.PI;
+        g.add(torus);
+        const ring = new THREE.Mesh(
+          new THREE.RingGeometry(0.6, 0.72, 20),
+          new THREE.MeshBasicMaterial({ color: 0xfb7185, side: THREE.DoubleSide, transparent: true, opacity: 0.45 })
+        );
+        g.add(ring);
+      } else if (kind === 'jetpack') {
+        [-0.18, 0.18].forEach((tx) => {
+          const tank = new THREE.Mesh(
+            new THREE.CylinderGeometry(0.16, 0.16, 0.65, 12),
+            new THREE.MeshStandardMaterial({ color: 0xf97316, emissive: 0x9a3412, metalness: 0.5, roughness: 0.3 })
+          );
+          tank.position.x = tx;
+          g.add(tank);
+          const nozzle = new THREE.Mesh(
+            new THREE.ConeGeometry(0.13, 0.28, 10),
+            new THREE.MeshBasicMaterial({ color: 0xfef08a })
+          );
+          nozzle.rotation.x = Math.PI;
+          nozzle.position.set(tx, -0.42, 0);
+          g.add(nozzle);
+        });
+      } else if (kind === 'sneakers') {
+        const sole = new THREE.Mesh(
+          makeRoundedBoxGeo(0.55, 0.2, 0.75, 0.08, 3),
+          new THREE.MeshBasicMaterial({ color: 0x22c55e })
+        );
+        sole.position.y = -0.1;
+        g.add(sole);
+        const wing = new THREE.Mesh(
+          new THREE.TorusGeometry(0.45, 0.06, 8, 20),
+          new THREE.MeshBasicMaterial({ color: 0x86efac })
+        );
+        g.add(wing);
+      } else if (kind === 'multiplier') {
+        const gem = new THREE.Mesh(
+          new THREE.OctahedronGeometry(0.48, 0),
+          new THREE.MeshStandardMaterial({ color: 0xc084fc, emissive: 0x7e22ce, metalness: 0.6, roughness: 0.2 })
+        );
+        g.add(gem);
+        const halo = new THREE.Mesh(
+          new THREE.TorusGeometry(0.64, 0.045, 8, 24),
+          new THREE.MeshBasicMaterial({ color: 0xe879f9 })
+        );
+        halo.rotation.x = Math.PI / 3;
+        g.add(halo);
+      } else {
+        const orb = new THREE.Mesh(
+          new THREE.OctahedronGeometry(0.52, 0),
+          new THREE.MeshBasicMaterial({ color: 0x38bdf8, wireframe: true })
+        );
+        g.add(orb);
+        const core = new THREE.Mesh(
+          new THREE.SphereGeometry(0.28, 12, 12),
+          new THREE.MeshBasicMaterial({ color: 0x8aa2f2 })
+        );
+        g.add(core);
+      }
+      g.position.set(x, 1.15, z);
+      g.userData = { kind };
+      scene.add(g);
+      powerups.push(g);
+    }
+
+    function spawnBurst(pos, color, count = 12) {
+      const mat = new THREE.MeshBasicMaterial({ color });
+      const geo = new THREE.SphereGeometry(0.09, 8, 8);
+      for (let i = 0; i < count; i++) {
+        const p = new THREE.Mesh(geo, mat);
+        p.position.copy(pos);
+        p.userData = {
+          vx: (Math.random() - 0.5) * 9,
+          vy: Math.random() * 7 + 2,
+          vz: (Math.random() - 0.5) * 9,
+          life: 0.45 + Math.random() * 0.25
+        };
+        scene.add(p);
+        particles.push(p);
+      }
+    }
+
+    // =========================================================
+    // 6. 游戏核心状态机（含擦撞踉跄 + 追击者 + 复活一次）
+    // =========================================================
+    const state = {
+      phase: 'menu', // menu | playing | paused | revive | gameover
+      lane: 1,
+      prevLane: 1,
+      playerX: 0,
+      playerY: 0,
+      velY: 0,
+      isJumping: false,
+      slideTimer: 0,
+      runPhase: 0,
+      speed: 20,
+      maxSpeedReached: 20,
+      distance: 0,
+      coins: 0,
+      score: 0,
+      chaserAlert: 0, // >0 表示稽查员紧追在后，期间再撞会被抓
+      stumbleSpin: 0,
+      invulnTimer: 0,
+      shieldTimer: 0,
+      magnetTimer: 0,
+      jetpackTimer: 0,
+      sneakersTimer: 0,
+      multTimer: 0,
+      reviveUsed: false,
+      reviveCountdown: 5,
+      reviveInterval: null,
+      spawnCursorZ: -38,
+      shakeTimer: 0,
+      endReason: ''
+    };
+
+    // UI Elements
+    const elScore = document.getElementById('hud-score');
+    const elCoins = document.getElementById('hud-coins');
+    const elSpeed = document.getElementById('hud-speed');
+    const elBuffShield = document.getElementById('buff-shield');
+    const elBuffShieldFill = document.getElementById('buff-shield-fill');
+    const elBuffShieldTime = document.getElementById('buff-shield-time');
+    const elBuffMagnet = document.getElementById('buff-magnet');
+    const elBuffMagnetFill = document.getElementById('buff-magnet-fill');
+    const elBuffMagnetTime = document.getElementById('buff-magnet-time');
+    const elBuffJetpack = document.getElementById('buff-jetpack');
+    const elBuffJetpackFill = document.getElementById('buff-jetpack-fill');
+    const elBuffJetpackTime = document.getElementById('buff-jetpack-time');
+    const elBuffSneakers = document.getElementById('buff-sneakers');
+    const elBuffSneakersFill = document.getElementById('buff-sneakers-fill');
+    const elBuffSneakersTime = document.getElementById('buff-sneakers-time');
+    const elBuffMult = document.getElementById('buff-mult');
+    const elBuffMultFill = document.getElementById('buff-mult-fill');
+    const elBuffMultTime = document.getElementById('buff-mult-time');
+    const elChaserBadge = document.getElementById('chaser-badge');
+    const elDangerVignette = document.getElementById('danger-vignette');
+    const elSpeedLines = document.getElementById('speed-lines');
+    const elToast = document.getElementById('status-toast');
+    const elTouchPad = document.getElementById('touch-pad');
+    const btnPause = document.getElementById('btn-pause');
+
+    const overlayMenu = document.getElementById('overlay-menu');
+    const overlayPause = document.getElementById('overlay-pause');
+    const overlayRevive = document.getElementById('overlay-revive');
+    const overlayGameover = document.getElementById('overlay-gameover');
+    const overlayLb = document.getElementById('overlay-lb');
+
+    let toastTimeout = null;
+    function showToast(msg, colorClass = 'text-[#8aa2f2]') {
+      elToast.textContent = msg;
+      elToast.className = `fixed top-24 left-1/2 -translate-x-1/2 z-20 glass rounded-full px-4 py-1.5 text-xs sm:text-sm font-semibold tracking-wide pointer-events-none shadow-xl toast-enter ${colorClass}`;
+      elToast.classList.remove('hidden');
+      clearTimeout(toastTimeout);
+      toastTimeout = setTimeout(() => elToast.classList.add('hidden'), 1800);
+    }
+
+    function clearWorldEntities() {
+      obstacles.forEach((o) => scene.remove(o));
+      coins.forEach((c) => scene.remove(c));
+      powerups.forEach((p) => scene.remove(p));
+      particles.forEach((pt) => scene.remove(pt));
+      obstacles.length = 0;
+      coins.length = 0;
+      powerups.length = 0;
+      particles.length = 0;
+    }
+
+    function spawnPatternBlock(zStart) {
+      const difficulty = Math.min(1, state.distance / 1800);
+      const laneOrder = [0, 1, 2].sort(() => Math.random() - 0.5);
+      const safeLane = laneOrder[0];
+      const blockCount = difficulty > 0.32 && Math.random() < 0.52 ? 2 : 1;
+
+      let hasMovingTrain = false;
+      let trainCountInBlock = 0;
+
+      for (let i = 0; i < blockCount; i++) {
+        const l = laneOrder[i + 1];
+        const roll = Math.random();
+        let type = 'low';
+
+        if (blockCount === 2 && trainCountInBlock >= 1) {
+          // 双障碍组合里最多只放 1 列静止列车，另一条道必须是可跳/可滑过的低高障碍，杜绝三列封死
+          type = roll < 0.5 ? 'low' : 'high';
+        } else if (roll < 0.34) {
+          type = 'low';
+        } else if (roll < 0.64) {
+          type = 'high';
+        } else if (blockCount === 1 && difficulty > 0.25 && Math.random() < 0.45) {
+          // 驶来列车只单独出现，不与其它障碍并排，避免追尾重叠封路
+          type = 'train_moving';
+          hasMovingTrain = true;
+        } else {
+          type = 'train';
+          trainCountInBlock += 1;
+        }
+
+        const obs = createObstacleMesh(type);
+        obs.position.set(LANES[l], 0, zStart);
+        scene.add(obs);
+        obstacles.push(obs);
+
+        if (type === 'low' && Math.random() < 0.7) {
+          for (let k = -2; k <= 2; k++) {
+            const arcY = 2.4 - Math.abs(k) * 0.35;
+            spawnCoin(LANES[l], arcY, zStart + k * 1.4);
+          }
+        }
+      }
+
+      // 安全车道上铺金币或道具
+      const coinCount = 4 + Math.floor(Math.random() * 3);
+      for (let c = 0; c < coinCount; c++) {
+        spawnCoin(LANES[safeLane], 0.95, zStart + 4 - c * 2.1);
+      }
+
+      if (Math.random() < 0.32) {
+        const pool = ['magnet', 'shield', 'jetpack', 'sneakers', 'multiplier'];
+        const kind = pool[Math.floor(Math.random() * pool.length)];
+        spawnPowerup(kind, LANES[safeLane], zStart - 8);
+      }
+
+      const gap = Math.max(21, 30 - difficulty * 7) + (hasMovingTrain ? 10 : 0);
+      return zStart - gap;
+    }
+
+    function resetGame() {
+      clearWorldEntities();
+      state.lane = 1;
+      state.prevLane = 1;
+      state.playerX = 0;
+      state.playerY = 0;
+      state.velY = 0;
+      state.isJumping = false;
+      state.slideTimer = 0;
+      state.runPhase = 0;
+      state.speed = 21;
+      state.maxSpeedReached = 21;
+      state.distance = 0;
+      state.coins = 0;
+      state.score = 0;
+      state.chaserAlert = 0;
+      state.stumbleSpin = 0;
+      state.invulnTimer = 0;
+      state.shieldTimer = 0;
+      state.magnetTimer = 0;
+      state.jetpackTimer = 0;
+      state.sneakersTimer = 0;
+      state.multTimer = 0;
+      jetpackFlames.visible = false;
+      sneakerGlow.visible = false;
+      state.reviveUsed = false;
+      state.shakeTimer = 0;
+      state.spawnCursorZ = -34;
+
+      for (let i = 0; i < 6; i++) {
+        state.spawnCursorZ = spawnPatternBlock(state.spawnCursorZ);
+      }
+
+      playerModel.root.position.set(0, 0, 0);
+      playerModel.root.rotation.set(0, 0, 0);
+      chaserModel.root.position.set(0, 0, 12);
+      shieldAura.visible = false;
+      magnetAura.visible = false;
+      elDangerVignette.classList.remove('active');
+      elChaserBadge.classList.add('hidden');
+      elSpeedLines.style.opacity = '0';
+      updateHUD();
+    }
+
+    function startGame() {
+      sfx.unlock();
+      resetGame();
+      state.phase = 'playing';
+      overlayMenu.classList.add('hidden');
+      overlayPause.classList.add('hidden');
+      overlayRevive.classList.add('hidden');
+      overlayGameover.classList.add('hidden');
+      btnPause.classList.remove('hidden');
+      elTouchPad.classList.remove('hidden');
+      showToast('极速出发！注意左右变道与跳滑', 'text-[#8aa2f2]');
+    }
+
+    function pauseGame() {
+      if (state.phase !== 'playing') return;
+      state.phase = 'paused';
+      overlayPause.classList.remove('hidden');
+    }
+
+    function resumeGame() {
+      if (state.phase !== 'paused') return;
+      sfx.unlock();
+      state.phase = 'playing';
+      overlayPause.classList.add('hidden');
+    }
+
+    function handleFatalOrCatch(reasonText) {
+      // 护盾直接抵挡一次致命撞击
+      if (state.shieldTimer > 0) {
+        state.shieldTimer = 0;
+        state.invulnTimer = 1.6;
+        state.shakeTimer = 0.25;
+        shieldAura.visible = false;
+        sfx.playShieldBreak();
+        spawnBurst(new THREE.Vector3(state.playerX, 1.4, 0), 0x38bdf8, 22);
+        // 清掉正前方贴脸障碍
+        for (let i = obstacles.length - 1; i >= 0; i--) {
+          if (obstacles[i].position.z > -12 && obstacles[i].position.z < 6) {
+            scene.remove(obstacles[i]);
+            obstacles.splice(i, 1);
+          }
+        }
+        showToast('能量护盾碎裂，成功抵挡撞击！', 'text-[#38bdf8]');
+        return;
+      }
+
+      sfx.playCrash();
+      state.shakeTimer = 0.4;
+      state.endReason = reasonText;
+
+      if (!state.reviveUsed) {
+        triggerRevivePrompt(reasonText);
+      } else {
+        finalizeGameOver();
+      }
+    }
+
+    function triggerStumble(bounceToPrevLane = false) {
+      if (state.invulnTimer > 0) return;
+
+      // 如果有护盾，护盾挡下擦撞但不会碎，仅推开一点
+      if (state.shieldTimer > 0) {
+        state.shieldTimer = 0;
+        state.invulnTimer = 1.2;
+        shieldAura.visible = false;
+        sfx.playShieldBreak();
+        spawnBurst(new THREE.Vector3(state.playerX, 1.3, 0), 0x38bdf8, 16);
+        showToast('护盾吸收了侧撞！', 'text-[#38bdf8]');
+        if (bounceToPrevLane) state.lane = state.prevLane;
+        return;
+      }
+
+      // 已经在紧追警告期内撞第二下 -> 直接被抓！
+      if (state.chaserAlert > 0) {
+        handleFatalOrCatch('短时间内连续撞击，被稽查员抓住了！');
+        return;
+      }
+
+      // 第一次轻撞/擦撞：没事，角色踉跄转一下，稽查员贴近追击
+      sfx.playStumble();
+      state.chaserAlert = 7.5; // 7.5 秒内再撞就会被抓
+      state.stumbleSpin = Math.PI * 2;
+      state.invulnTimer = 0.9;
+      state.shakeTimer = 0.22;
+      state.speed = Math.max(19, state.speed * 0.86);
+      if (bounceToPrevLane) {
+        state.lane = state.prevLane;
+      }
+      spawnBurst(new THREE.Vector3(state.playerX, 1.1, 0), 0xf43f5e, 14);
+      elDangerVignette.classList.add('active');
+      elChaserBadge.classList.remove('hidden');
+      showToast('擦撞踉跄！稽查员贴近了，小心别撞第二下！', 'text-[#fda4af]');
+    }
+
+    function triggerRevivePrompt(reasonText) {
+      state.phase = 'revive';
+      state.reviveCountdown = 5;
+      document.getElementById('revive-title').textContent = reasonText;
+      document.getElementById('revive-countdown').textContent = '5';
+      overlayRevive.classList.remove('hidden');
+      clearInterval(state.reviveInterval);
+      state.reviveInterval = setInterval(() => {
+        state.reviveCountdown -= 1;
+        document.getElementById('revive-countdown').textContent = String(Math.max(0, state.reviveCountdown));
+        if (state.reviveCountdown <= 0) {
+          clearInterval(state.reviveInterval);
+          finalizeGameOver();
+        }
+      }, 1000);
+    }
+
+    function acceptRevive() {
+      if (state.phase !== 'revive' || state.reviveUsed) return;
+      clearInterval(state.reviveInterval);
+      sfx.unlock();
+      sfx.playRevive();
+      state.reviveUsed = true;
+      state.chaserAlert = 0;
+      state.invulnTimer = 2.6;
+      state.playerY = 0;
+      state.velY = 0;
+      state.isJumping = false;
+      state.slideTimer = 0;
+      elDangerVignette.classList.remove('active');
+      elChaserBadge.classList.add('hidden');
+
+      // 清理前方 28m 内所有障碍物
+      for (let i = obstacles.length - 1; i >= 0; i--) {
+        if (obstacles[i].position.z > -30 && obstacles[i].position.z < 8) {
+          spawnBurst(obstacles[i].position.clone().setY(1.2), 0x8aa2f2, 8);
+          scene.remove(obstacles[i]);
+          obstacles.splice(i, 1);
+        }
+      }
+
+      overlayRevive.classList.add('hidden');
+      state.phase = 'playing';
+      showToast('⚡ 复活成功！无敌清障 2.6 秒', 'text-[#fbbf24]');
+    }
+
+    function finalizeGameOver() {
+      clearInterval(state.reviveInterval);
+      state.phase = 'gameover';
+      overlayRevive.classList.add('hidden');
+      btnPause.classList.add('hidden');
+      elTouchPad.classList.add('hidden');
+      elDangerVignette.classList.remove('active');
+
+      const finalScore = Math.floor(state.score);
+      const prevBest = getBestScore();
+      const isNewBest = finalScore > prevBest;
+      if (isNewBest) {
+        setBestScore(finalScore);
+        document.getElementById('menu-best').textContent = finalScore.toLocaleString();
+      }
+
+      document.getElementById('go-reason').textContent = state.endReason || '追逐结束';
+      document.getElementById('go-new-record').classList.toggle('hidden', !isNewBest);
+      document.getElementById('go-score').textContent = finalScore.toLocaleString();
+      document.getElementById('go-coins').textContent = String(state.coins);
+      document.getElementById('go-dist').textContent = `${Math.floor(state.distance)}m`;
+      document.getElementById('go-maxspeed').textContent = `${Math.round(state.maxSpeedReached * 2.4)} km/h`;
+      document.getElementById('lb-submit-msg').classList.add('hidden');
+      document.getElementById('btn-submit-score').disabled = false;
+      document.getElementById('btn-submit-score').textContent = '上榜';
+      overlayGameover.classList.remove('hidden');
+
+      // 通知外层页面：这局结束了（外层用它显示榜单提交入口）
+      try {
+        window.parent?.postMessage(
+          {
+            type: 'metro:gameover',
+            score: finalScore,
+            coins: state.coins,
+            distance: Math.floor(state.distance),
+            maxSpeed: Math.round(state.maxSpeedReached * 2.4),
+            reason: state.endReason || '',
+          },
+          '*'
+        )
+      } catch (e) {}
+    }
+
+    // =========================================================
+    // 7. 输入控制（键盘 + 触摸滑动 + 屏幕按钮）
+    // =========================================================
+    function doAction(act) {
+      if (state.phase !== 'playing') return;
+      sfx.unlock();
+      if (act === 'left' && state.lane > 0) {
+        state.prevLane = state.lane;
+        state.lane -= 1;
+        sfx.playLane();
+      } else if (act === 'right' && state.lane < 2) {
+        state.prevLane = state.lane;
+        state.lane += 1;
+        sfx.playLane();
+      } else if (act === 'jump') {
+        if (state.jetpackTimer <= 0 && !state.isJumping && state.playerY <= 0.05) {
+          state.isJumping = true;
+          state.velY = state.sneakersTimer > 0 ? 20.4 : 13.8;
+          state.slideTimer = 0;
+          sfx.playJump();
+        }
+      } else if (act === 'slide') {
+        if (state.isJumping) {
+          // 空中快速下砸
+          state.velY = Math.min(state.velY, -18);
+        }
+        state.slideTimer = 0.65;
+        sfx.playSlide();
+      }
+    }
+
+    window.addEventListener('keydown', (e) => {
+      if (e.code === 'KeyM') {
+        toggleMuteUI();
+        return;
+      }
+      if (e.code === 'KeyP' || e.code === 'Escape') {
+        if (state.phase === 'playing') pauseGame();
+        else if (state.phase === 'paused') resumeGame();
+        return;
+      }
+      if (state.phase !== 'playing') return;
+      if (e.code === 'ArrowLeft' || e.code === 'KeyA') doAction('left');
+      else if (e.code === 'ArrowRight' || e.code === 'KeyD') doAction('right');
+      else if (e.code === 'ArrowUp' || e.code === 'KeyW' || e.code === 'Space') {
+        e.preventDefault();
+        doAction('jump');
+      } else if (e.code === 'ArrowDown' || e.code === 'KeyS') {
+        e.preventDefault();
+        doAction('slide');
+      }
+    });
+
+    // Touch Swipe
+    let touchStartX = 0;
+    let touchStartY = 0;
+    let touchMoved = false;
+    renderer.domElement.addEventListener('touchstart', (e) => {
+      if (e.touches.length !== 1) return;
+      touchStartX = e.touches[0].clientX;
+      touchStartY = e.touches[0].clientY;
+      touchMoved = false;
+    }, { passive: true });
+
+    renderer.domElement.addEventListener('touchmove', (e) => {
+      if (touchMoved || e.touches.length !== 1 || state.phase !== 'playing') return;
+      const dx = e.touches[0].clientX - touchStartX;
+      const dy = e.touches[0].clientY - touchStartY;
+      if (Math.abs(dx) > 26 || Math.abs(dy) > 26) {
+        touchMoved = true;
+        if (Math.abs(dx) > Math.abs(dy)) {
+          doAction(dx > 0 ? 'right' : 'left');
+        } else {
+          doAction(dy < 0 ? 'jump' : 'slide');
+        }
+      }
+    }, { passive: true });
+
+    document.querySelectorAll('#touch-pad button[data-act]').forEach((btn) => {
+      btn.addEventListener('click', () => doAction(btn.dataset.act));
+    });
+
+    // =========================================================
+    // 8. HUD & UI 事件绑定
+    // =========================================================
+    function updateHUD() {
+      elScore.textContent = String(Math.floor(state.score)).padStart(6, '0');
+      elCoins.textContent = String(state.coins);
+      elSpeed.textContent = `${Math.round(state.speed * 2.4)} km/h`;
+
+      if (state.shieldTimer > 0) {
+        elBuffShield.classList.remove('hidden');
+        elBuffShieldFill.style.width = `${(state.shieldTimer / 12) * 100}%`;
+        elBuffShieldTime.textContent = `${Math.ceil(state.shieldTimer)}s`;
+      } else {
+        elBuffShield.classList.add('hidden');
+      }
+
+      if (state.magnetTimer > 0) {
+        elBuffMagnet.classList.remove('hidden');
+        elBuffMagnetFill.style.width = `${(state.magnetTimer / 9) * 100}%`;
+        elBuffMagnetTime.textContent = `${Math.ceil(state.magnetTimer)}s`;
+      } else {
+        elBuffMagnet.classList.add('hidden');
+      }
+
+      if (state.jetpackTimer > 0) {
+        elBuffJetpack.classList.remove('hidden');
+        elBuffJetpackFill.style.width = `${(state.jetpackTimer / 7) * 100}%`;
+        elBuffJetpackTime.textContent = `${Math.ceil(state.jetpackTimer)}s`;
+      } else {
+        elBuffJetpack.classList.add('hidden');
+      }
+
+      if (state.sneakersTimer > 0) {
+        elBuffSneakers.classList.remove('hidden');
+        elBuffSneakersFill.style.width = `${(state.sneakersTimer / 11) * 100}%`;
+        elBuffSneakersTime.textContent = `${Math.ceil(state.sneakersTimer)}s`;
+      } else {
+        elBuffSneakers.classList.add('hidden');
+      }
+
+      if (state.multTimer > 0) {
+        elBuffMult.classList.remove('hidden');
+        elBuffMultFill.style.width = `${(state.multTimer / 12) * 100}%`;
+        elBuffMultTime.textContent = `${Math.ceil(state.multTimer)}s`;
+      } else {
+        elBuffMult.classList.add('hidden');
+      }
+
+      if (state.chaserAlert <= 0) {
+        elDangerVignette.classList.remove('active');
+        elChaserBadge.classList.add('hidden');
+      }
+
+      const speedRatio = Math.max(0, Math.min(1, (state.speed - 28) / 22));
+      elSpeedLines.style.opacity = String(speedRatio * 0.85);
+    }
+
+    function toggleMuteUI() {
+      const muted = sfx.toggleMute();
+      document.getElementById('icon-sound-on').classList.toggle('hidden', muted);
+      document.getElementById('icon-sound-off').classList.toggle('hidden', !muted);
+    }
+
+    function renderLeaderboardModal() {
+      const list = loadLeaderboard();
+      const wrap = document.getElementById('lb-list');
+      if (window.__metroLbDegraded) {
+        wrap.innerHTML = `<div class=\"text-center text-[11px] text-[#fbbf24] py-6\">榜单暂时读不到（服务端限流），稍后自动恢复</div>`;
+      } else if (!list.length) {
+        wrap.innerHTML = `<div class="text-center text-[11px] text-[#a09eae] py-6">还没有人上榜，来做第一个</div>`
+      } else {
+      wrap.innerHTML = list.map((item, idx) => {
+        const medal = idx === 0 ? 'text-[#fbbf24]' : idx === 1 ? 'text-[#cbd5e1]' : idx === 2 ? 'text-[#fb923c]' : 'text-[#a09eae]';
+        return `
+          <div class="flex items-center justify-between px-3.5 py-2.5 rounded-2xl bg-white/[0.03] border border-white/10">
+            <div class="flex items-center gap-3">
+              <span class="mono text-xs font-bold w-5 ${medal}">#${idx + 1}</span>
+              <div>
+                <div class="text-xs font-semibold text-white">${item.name}</div>
+                <div class="text-[10px] text-[#a09eae]">${(item.coins || item.maxSpeed) ? `金币 ${item.coins || 0} · 极速 ${item.maxSpeed || 0} km/h` : (item.ts ? new Date(item.ts).toLocaleDateString() : "")}</div>
+              </div>
+            </div>
+            <div class="mono text-sm font-bold text-[#8aa2f2]">${Number(item.score).toLocaleString()}</div>
+          </div>
+        `;
+      }).join('');
+      }
+      overlayLb.classList.remove('hidden');
+      // 打开就顺手拉一次最新的
+      refreshLeaderboard();
+    }
+
+    document.getElementById('btn-start').addEventListener('click', startGame);
+    document.getElementById('btn-mute').addEventListener('click', toggleMuteUI);
+    btnPause.addEventListener('click', pauseGame);
+    document.getElementById('btn-resume').addEventListener('click', resumeGame);
+    document.getElementById('btn-restart-pause').addEventListener('click', startGame);
+    document.getElementById('btn-home-pause').addEventListener('click', () => {
+      state.phase = 'menu';
+      overlayPause.classList.add('hidden');
+      btnPause.classList.add('hidden');
+      elTouchPad.classList.add('hidden');
+      overlayMenu.classList.remove('hidden');
+    });
+    document.getElementById('btn-revive').addEventListener('click', acceptRevive);
+    document.getElementById('btn-skip-revive').addEventListener('click', finalizeGameOver);
+    document.getElementById('btn-retry').addEventListener('click', startGame);
+    document.getElementById('btn-leaderboard-hud').addEventListener('click', renderLeaderboardModal);
+    document.getElementById('btn-menu-lb').addEventListener('click', renderLeaderboardModal);
+    document.getElementById('btn-go-lb').addEventListener('click', renderLeaderboardModal);
+    document.getElementById('btn-close-lb').addEventListener('click', () => overlayLb.classList.add('hidden'));
+
+    const overlayScene = document.getElementById('overlay-scene');
+    const modePanoBtn = document.getElementById('mode-panorama');
+    const modeWorldBtn = document.getElementById('mode-worldmodel');
+    const badgePano = document.getElementById('badge-panorama');
+    const badgeWorld = document.getElementById('badge-worldmodel');
+
+    function setSceneBackdropMode(mode) {
+      sceneBackdropMode = mode;
+      const isPano = mode === 'panorama';
+      cyberHorizonGroup.visible = isPano;
+      worldModelGroup.visible = !isPano;
+
+      modePanoBtn.className = isPano
+        ? 'w-full text-left rounded-2xl p-3.5 border border-[#8aa2f2] bg-[#8aa2f2]/15 transition-all'
+        : 'w-full text-left rounded-2xl p-3.5 border border-white/10 bg-white/[0.03] transition-all';
+      modeWorldBtn.className = !isPano
+        ? 'w-full text-left rounded-2xl p-3.5 border border-[#38bdf8] bg-[#38bdf8]/15 transition-all'
+        : 'w-full text-left rounded-2xl p-3.5 border border-white/10 bg-white/[0.03] transition-all';
+      badgePano.classList.toggle('hidden', !isPano);
+      badgeWorld.classList.toggle('hidden', isPano);
+      showToast(isPano ? '已切换：方案 1 动态赛博天际线' : '已切换：方案 2 3D 建筑群 / 世界模型底座', 'text-[#38bdf8]');
+    }
+
+    document.getElementById('btn-scene-hud').addEventListener('click', () => overlayScene.classList.remove('hidden'));
+    document.getElementById('btn-menu-scene').addEventListener('click', () => overlayScene.classList.remove('hidden'));
+    document.getElementById('btn-close-scene').addEventListener('click', () => overlayScene.classList.add('hidden'));
+    modePanoBtn.addEventListener('click', () => setSceneBackdropMode('panorama'));
+    modeWorldBtn.addEventListener('click', () => setSceneBackdropMode('worldmodel'));
+
+    document.getElementById('glb-scale').addEventListener('input', (e) => {
+      worldModelScale = Number(e.target.value);
+      document.getElementById('glb-scale-val').textContent = `${worldModelScale.toFixed(1)}x`;
+      rebuildWorldModelTiles();
+    });
+    document.getElementById('glb-offset').addEventListener('input', (e) => {
+      worldModelOffset = Number(e.target.value);
+      document.getElementById('glb-offset-val').textContent = `${worldModelOffset}m`;
+      rebuildWorldModelTiles();
+    });
+
+    document.getElementById('glb-file-input').addEventListener('change', (e) => {
+      const file = e.target.files && e.target.files[0];
+      if (!file) return;
+      const statusEl = document.getElementById('glb-status');
+      statusEl.textContent = `正在解析 ${file.name}...`;
+      const url = URL.createObjectURL(file);
+      if (!THREE.GLTFLoader) {
+        statusEl.textContent = 'GLTFLoader 未加载，请检查网络。';
+        URL.revokeObjectURL(url);
+        return;
+      }
+      const loader = new THREE.GLTFLoader();
+      loader.load(
+        url,
+        (gltf) => {
+          customGlbTemplate = gltf.scene;
+          rebuildWorldModelTiles();
+          setSceneBackdropMode('worldmodel');
+          statusEl.textContent = `已加载自定义 3D 底座：${file.name}`;
+          URL.revokeObjectURL(url);
+        },
+        undefined,
+        () => {
+          statusEl.textContent = `解析失败，请确认 ${file.name} 为有效的 .glb/.gltf 模型。`;
+          URL.revokeObjectURL(url);
+        }
+      );
+    });
+
+    document.getElementById('btn-submit-score').addEventListener('click', async () => {
+      const btn = document.getElementById('btn-submit-score');
+      const input = document.getElementById('lb-name-input');
+      const msg = document.getElementById('lb-submit-msg');
+      const name = (input.value || '').trim() || 'Anonymous';
+      btn.disabled = true;
+      btn.textContent = '提交中…';
+      msg.classList.add('hidden');
+      try {
+        await submitLeaderboardScore({
+          name,
+          score: Math.floor(state.score),
+          coins: state.coins,
+          distance: Math.floor(state.distance),
+          maxSpeed: Math.round(state.maxSpeedReached * 2.4)
+        });
+        btn.textContent = '已上榜';
+        msg.textContent = `已记录 ${name} 的成绩，点右侧「排行榜」查看`;
+        msg.classList.remove('hidden');
+      } catch (err) {
+        // 失败时把按钮还回去，让人能重试
+        btn.disabled = false;
+        btn.textContent = '上榜';
+        msg.textContent = err.message === 'no-worker'
+          ? '排行榜后端未配置'
+          : '提交失败，请稍后再试';
+        msg.classList.remove('hidden');
+      }
+    });
+
+    // 启动时先拉一次远端榜单
+    refreshLeaderboard();
+
+    // =========================================================
+    // 9. 主渲染循环（60fps 增量更新）
+    // =========================================================
+    let lastTime = performance.now();
+
+    function animate(now) {
+      requestAnimationFrame(animate);
+      const dt = Math.min(0.05, (now - lastTime) / 1000);
+      lastTime = now;
+
+      if (state.phase === 'playing') {
+        // 速度随时间与距离平滑递增（越来越快，考验反应）
+        const accel = state.speed < 25 ? 0.35 : state.speed < 35.4 ? 0.14 : 0.08;
+        state.speed = Math.min(52, state.speed + dt * accel);
+        state.maxSpeedReached = Math.max(state.maxSpeedReached, state.speed);
+
+        const dz = state.speed * dt;
+        state.distance += dz;
+        const scoreMult = state.multTimer > 0 ? 2 : 1;
+        state.score += dz * (1 + (state.speed - 21) * 0.04) * scoreMult;
+
+        // 计时器递减
+        if (state.invulnTimer > 0) state.invulnTimer = Math.max(0, state.invulnTimer - dt);
+        if (state.shieldTimer > 0) {
+          state.shieldTimer = Math.max(0, state.shieldTimer - dt);
+          shieldAura.visible = state.shieldTimer > 0;
+          shieldAura.rotation.y += dt * 2.4;
+        }
+        if (state.magnetTimer > 0) {
+          state.magnetTimer = Math.max(0, state.magnetTimer - dt);
+          magnetAura.visible = state.magnetTimer > 0;
+          magnetAura.rotation.z += dt * 4;
+        }
+        if (state.jetpackTimer > 0) {
+          const prevJ = state.jetpackTimer;
+          state.jetpackTimer = Math.max(0, state.jetpackTimer - dt);
+          jetpackFlames.visible = state.jetpackTimer > 0;
+          jetpackFlames.scale.y = 0.85 + Math.sin(now * 0.04) * 0.25;
+          if (prevJ > 0 && state.jetpackTimer === 0) {
+            state.invulnTimer = Math.max(state.invulnTimer, 1.6);
+          }
+        }
+        if (state.sneakersTimer > 0) {
+          state.sneakersTimer = Math.max(0, state.sneakersTimer - dt);
+          sneakerGlow.visible = state.sneakersTimer > 0;
+        }
+        if (state.multTimer > 0) {
+          state.multTimer = Math.max(0, state.multTimer - dt);
+        }
+        if (state.chaserAlert > 0) {
+          state.chaserAlert = Math.max(0, state.chaserAlert - dt);
+        }
+
+        // 玩家横向变道插值
+        const targetX = LANES[state.lane];
+        const prevX = state.playerX;
+        state.playerX += (targetX - state.playerX) * Math.min(1, dt * 16);
+        const tilt = (prevX - state.playerX) * 1.4;
+
+        // 飞行背包巡航 & 跳跃重力
+        if (state.jetpackTimer > 0) {
+          state.playerY += (6.8 - state.playerY) * Math.min(1, dt * 6);
+          state.velY = 0;
+          state.isJumping = false;
+        } else if (state.isJumping || state.playerY > 0) {
+          state.playerY += state.velY * dt;
+          state.velY -= 36 * dt;
+          if (state.playerY <= 0) {
+            state.playerY = 0;
+            state.velY = 0;
+            state.isJumping = false;
+          }
+        }
+
+        // 下滑动作
+        if (state.slideTimer > 0) {
+          state.slideTimer = Math.max(0, state.slideTimer - dt);
+        }
+        const isSliding = state.slideTimer > 0 && state.playerY <= 0.15;
+
+        // 角色骨骼动画
+        state.runPhase += dt * state.speed * 0.65;
+        const swing = Math.sin(state.runPhase) * 0.75;
+        playerModel.leftArm.rotation.x = swing;
+        playerModel.rightArm.rotation.x = -swing;
+        playerModel.leftLeg.rotation.x = -swing;
+        playerModel.rightLeg.rotation.x = swing;
+
+        if (state.stumbleSpin > 0) {
+          const step = Math.min(state.stumbleSpin, dt * 14);
+          state.stumbleSpin -= step;
+          playerModel.bodyGroup.rotation.y += step;
+        } else {
+          playerModel.bodyGroup.rotation.y = 0;
+        }
+
+        playerModel.bodyGroup.scale.y = isSliding ? 0.52 : 1;
+        playerModel.bodyGroup.rotation.x = isSliding ? -0.35 : 0.08;
+        playerModel.root.position.set(state.playerX, state.playerY, 0);
+        playerModel.root.rotation.z = tilt;
+
+        // 无敌闪烁效果
+        playerModel.bodyGroup.visible = state.invulnTimer <= 0 || Math.floor(now / 70) % 2 === 0;
+
+        // 追击者位置插值（平时在镜头后方，擦撞后贴近到身后 z=2.9）
+        const chaserTargetZ = state.chaserAlert > 0 ? 2.9 : 11.5;
+        chaserModel.root.position.z += (chaserTargetZ - chaserModel.root.position.z) * Math.min(1, dt * 5);
+        chaserModel.root.position.x += (state.playerX - chaserModel.root.position.x) * Math.min(1, dt * 7);
+        chaserModel.leftArm.rotation.x = -swing;
+        chaserModel.rightArm.rotation.x = swing;
+        chaserModel.leftLeg.rotation.x = swing;
+        chaserModel.rightLeg.rotation.x = -swing;
+        if (chaserModel.siren) {
+          chaserModel.siren.color.setHex(Math.floor(now / 120) % 2 === 0 ? 0xf43f5e : 0x38bdf8);
+        }
+
+        // 枕木与立柱循环滚动
+        sleepers.forEach((s) => {
+          s.position.z += dz;
+          if (s.position.z > 14) s.position.z -= 160;
+        });
+        pillars.forEach((p) => {
+          p.position.z += dz;
+          if (p.position.z > 16) p.position.z -= 168;
+        });
+        if (worldModelGroup.visible) {
+          worldModelTiles.forEach((t) => {
+            t.position.z += dz;
+            if (t.position.z > 20) t.position.z -= 168;
+          });
+        }
+        // 分段式直道-弯道-回正：每 380m 为一个周期，前 55% 直走，后 45% 平滑进弯并回正（左右交替）
+        const cycleLen = 380;
+        const cycleIdx = Math.floor(state.distance / cycleLen);
+        const cyclePos = (state.distance % cycleLen) / cycleLen;
+        let targetCurveX = 0;
+        if (cyclePos > 0.55) {
+          const t = (cyclePos - 0.55) / 0.45; // 0 -> 1
+          const env = Math.sin(t * Math.PI);   // 平滑进弯 -> 弯心 -> 回正
+          const dir = cycleIdx % 2 === 0 ? 1 : -1;
+          targetCurveX = dir * 1.3 * env;
+        }
+        worldCurveUniforms.uCurveX.value += (targetCurveX - worldCurveUniforms.uCurveX.value) * Math.min(1, dt * 2.4);
+        if (cyberHorizonGroup.visible) {
+          panoTex.offset.x += dt * 0.006 + worldCurveUniforms.uCurveX.value * dt * 0.028;
+          panoDome.position.x = state.playerX * 0.28 - worldCurveUniforms.uCurveX.value * 3.2;
+          starField.rotation.y += dt * 0.01 + worldCurveUniforms.uCurveX.value * dt * 0.025;
+        }
+
+        // 动态补充前方障碍段落
+        state.spawnCursorZ += dz;
+        while (state.spawnCursorZ > -115) {
+          state.spawnCursorZ = spawnPatternBlock(state.spawnCursorZ);
+        }
+
+        // 障碍物移动与碰撞判定（区分“擦撞/轻撞”与“正面致命撞击”）
+        const playerBottom = state.playerY;
+        const playerTop = state.playerY + (isSliding ? 0.95 : 2.1);
+        const playerHalfW = 0.42;
+
+        for (let i = obstacles.length - 1; i >= 0; i--) {
+          const obs = obstacles[i];
+          const meta = obs.userData;
+          obs.position.z += dz + (meta.extraSpeed || 0) * dt;
+
+          if (obs.position.z > 16) {
+            scene.remove(obs);
+            obstacles.splice(i, 1);
+            continue;
+          }
+
+          // AABB 碰撞检测
+          const dx = Math.abs(state.playerX - obs.position.x);
+          const dzObs = Math.abs(obs.position.z - 0);
+          const overlapX = dx < meta.halfW + playerHalfW;
+          const overlapZ = dzObs < meta.halfD + 0.45;
+
+          if (overlapX && overlapZ) {
+            const minY = meta.minY || 0;
+            const maxY = meta.height;
+            const overlapY = playerTop > minY && playerBottom < maxY;
+
+            if (overlapY) {
+              // 擦撞判断：如果玩家正在横向切线，或撞到的是矮护栏/侧面边缘
+              const isSideScrape = Math.abs(targetX - state.playerX) > 0.45 && dx > meta.halfW * 0.55;
+              if (meta.type === 'low') {
+                // 矮护栏：撞上会踉跄（如果正在紧追则被抓）
+                scene.remove(obs);
+                obstacles.splice(i, 1);
+                triggerStumble(false);
+              } else if (meta.type === 'high') {
+                // 高架杆未滑行：轻撞踉跄
+                scene.remove(obs);
+                obstacles.splice(i, 1);
+                triggerStumble(false);
+              } else if (isSideScrape) {
+                // 变道擦到列车侧面：弹回原车道 + 踉跄
+                triggerStumble(true);
+              } else {
+                // 正面撞击列车！
+                handleFatalOrCatch('正面撞上了地铁列车！');
+              }
+              if (state.phase !== 'playing') break;
+            }
+          }
+        }
+
+        // 金币移动、磁铁吸附与拾取
+        for (let i = coins.length - 1; i >= 0; i--) {
+          const c = coins[i];
+          c.position.z += dz;
+          c.rotation.y += dt * 4.5;
+
+          if (state.magnetTimer > 0 && c.position.z > -22 && c.position.z < 4) {
+            const target = new THREE.Vector3(state.playerX, state.playerY + 1.15, 0);
+            c.position.lerp(target, Math.min(1, dt * 12));
+          }
+
+          // 高度判定：高空金币按精确高度（飞行背包航线），
+          // 地面金币只要没跳到离谱的高度就都能吃到（跳跃时不再漏捡）
+          const coinY = c.position.y;
+          const yOK = c.userData.high
+            ? Math.abs(coinY - (state.playerY + 1.0)) < 1.6
+            : coinY < state.playerY + 3.2;
+          if (
+            Math.abs(c.position.x - state.playerX) < 1.05 &&
+            Math.abs(c.position.z) < 1.15 &&
+            yOK
+          ) {
+            state.coins += 1;
+            state.score += state.multTimer > 0 ? 50 : 25;
+            sfx.playCoin();
+            spawnBurst(c.position, 0xfbbf24, 6);
+            scene.remove(c);
+            coins.splice(i, 1);
+            continue;
+          }
+
+          if (c.position.z > 10) {
+            scene.remove(c);
+            coins.splice(i, 1);
+          }
+        }
+
+        // 道具移动与拾取
+        for (let i = powerups.length - 1; i >= 0; i--) {
+          const p = powerups[i];
+          p.position.z += dz;
+          p.rotation.y += dt * 3;
+          p.position.y = 1.15 + Math.sin(now * 0.005 + i) * 0.18;
+
+          if (
+            Math.abs(p.position.x - state.playerX) < 1.1 &&
+            Math.abs(p.position.z) < 1.2 &&
+            Math.abs(p.position.y - (state.playerY + 1.1)) < 1.4
+          ) {
+            const k = p.userData.kind;
+            if (k === 'jetpack') {
+              sfx.playJetpack();
+              state.jetpackTimer = 7;
+              spawnBurst(p.position, 0xf97316, 18);
+              showToast('🚀 飞行背包启动！高空冲刺 7 秒', 'text-[#f97316]');
+              // 在高空铺设三条道切换的豪华金币航线
+              for (let s = 0; s < 24; s++) {
+                const skyLane = LANES[Math.floor(s / 6) % 3];
+                spawnCoin(skyLane, 7.2, -16 - s * 4.5);
+              }
+            } else {
+              sfx.playPowerup();
+              if (k === 'magnet') {
+                state.magnetTimer = 9;
+                spawnBurst(p.position, 0xfb7185, 14);
+                showToast('🧲 磁铁激活！9 秒内自动吸金', 'text-[#fb7185]');
+              } else if (k === 'sneakers') {
+                state.sneakersTimer = 11;
+                spawnBurst(p.position, 0x22c55e, 14);
+                showToast('👟 超级弹跳鞋！可轻松跃过地铁车厢', 'text-[#22c55e]');
+              } else if (k === 'multiplier') {
+                state.multTimer = 12;
+                spawnBurst(p.position, 0xc084fc, 14);
+                showToast('✨ 双倍积分！12 秒内得分翻倍', 'text-[#c084fc]');
+              } else {
+                state.shieldTimer = 12;
+                spawnBurst(p.position, 0x38bdf8, 14);
+                showToast('🛡️ 护盾激活！可抵挡一次撞击', 'text-[#38bdf8]');
+              }
+            }
+            scene.remove(p);
+            powerups.splice(i, 1);
+            continue;
+          }
+
+          if (p.position.z > 10) {
+            scene.remove(p);
+            powerups.splice(i, 1);
+          }
+        }
+
+        // 镜头平滑跟随 + 速度感 FOV + 震动反馈
+        let camX = state.playerX * 0.55;
+        let camY = 5.1 + state.playerY * 0.35;
+        if (state.shakeTimer > 0) {
+          state.shakeTimer = Math.max(0, state.shakeTimer - dt);
+          camX += (Math.random() - 0.5) * 0.45;
+          camY += (Math.random() - 0.5) * 0.45;
+        }
+        camera.position.x += (camX - camera.position.x) * Math.min(1, dt * 8);
+        camera.position.y += (camY - camera.position.y) * Math.min(1, dt * 8);
+        camera.fov = 62 + Math.min(12, (state.speed - 21) * 0.38);
+        camera.updateProjectionMatrix();
+
+        updateHUD();
+      } else {
+        // 菜单背景待机动画
+        sleepers.forEach((s) => {
+          s.position.z += dt * 8;
+          if (s.position.z > 14) s.position.z -= 160;
+        });
+        pillars.forEach((p) => {
+          p.position.z += dt * 8;
+          if (p.position.z > 16) p.position.z -= 168;
+        });
+        if (worldModelGroup.visible) {
+          worldModelTiles.forEach((t) => {
+            t.position.z += dt * 8;
+            if (t.position.z > 20) t.position.z -= 168;
+          });
+        }
+        const idleCycle = (now * 0.00009) % 1;
+        const idleCurve = idleCycle > 0.5 ? Math.sin(((idleCycle - 0.5) / 0.5) * Math.PI) * 0.85 : 0;
+        worldCurveUniforms.uCurveX.value += (idleCurve - worldCurveUniforms.uCurveX.value) * Math.min(1, dt * 2.0);
+        if (cyberHorizonGroup.visible) {
+          panoTex.offset.x += dt * 0.005 + worldCurveUniforms.uCurveX.value * dt * 0.018;
+          starField.rotation.y += dt * 0.008;
+        }
+      }
+
+      // 粒子更新
+      for (let i = particles.length - 1; i >= 0; i--) {
+        const pt = particles[i];
+        pt.userData.life -= dt;
+        pt.position.x += pt.userData.vx * dt;
+        pt.position.y += pt.userData.vy * dt;
+        pt.position.z += pt.userData.vz * dt;
+        pt.userData.vy -= 18 * dt;
+        pt.scale.setScalar(Math.max(0.01, pt.userData.life * 2));
+        if (pt.userData.life <= 0) {
+          scene.remove(pt);
+          particles.splice(i, 1);
+        }
+      }
+
+      renderer.render(scene, camera);
+    }
+
+    window.addEventListener('resize', () => {
+      camera.aspect = window.innerWidth / window.innerHeight;
+      camera.updateProjectionMatrix();
+      renderer.setSize(window.innerWidth, window.innerHeight);
+    });
+
+    window.onload = () => {
+      if (window.lucide) window.lucide.createIcons();
+      document.getElementById('menu-best').textContent = getBestScore().toLocaleString();
+      resetGame();
+      requestAnimationFrame(animate);
+    };
+  </script>
+</body>
+</html>

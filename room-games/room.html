@@ -1,0 +1,159 @@
+﻿<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>房间 · 虚拟娱乐积分</title>
+<link rel="stylesheet" href="css/app.css?v=5" />
+</head>
+<body>
+<div id="danmaku" aria-hidden="true"></div>
+
+<div class="topbar">
+  <h1 id="title">房间</h1>
+  <span class="grow"></span>
+  <a href="index.html">返回游戏列表</a>
+</div>
+
+<div class="wrap">
+  <!-- 房间信息 + 倍数 + 积分板 + 结算 -->
+  <div class="dz-topbar">
+    <span class="dz-chip">房间 <b id="room-code">----</b></span>
+    <button class="ghost" id="copy-code" style="padding:4px 9px;font-size:11px">复制房间号</button>
+    <span class="dz-chip">底分 <b id="base-score">1</b></span>
+    <span class="dz-mult" title="倍数构成">
+      <span class="cap">当前倍数</span>
+      <span class="val">x<span id="mult-val">1</span></span>
+      <span class="detail" id="mult-detail">底分 ×1</span>
+    </span>
+    <span class="dz-chip">观战 <b id="spec-count">0</b></span>
+    <span class="dz-chip accent" id="phase-chip">等待开局</span>
+    <span class="grow" style="flex:1"></span>
+    <div class="dz-scores" id="scoreboard"></div>
+  </div>
+
+  <!-- 控制条：AI 难度 / 加 AI / 结算 / 离开 -->
+  <div class="dz-controls">
+    <button class="ghost" id="btn-add-bot" title="加一个 AI 到空位">＋ 加 AI</button>
+    <label class="dz-diff" title="AI 难度（房主可改）">
+      AI 难度
+      <select id="difficulty">
+        <option value="easy">简单</option>
+        <option value="normal">普通</option>
+        <option value="hard">困难</option>
+      </select>
+    </label>
+    <span class="grow" style="flex:1"></span>
+    <button class="gold" id="btn-settle" title="需要房间内所有真人玩家同意">结算</button>
+    <button class="ghost" id="leave">离开房间</button>
+  </div>
+
+  <div id="banner" class="notice" style="display:none"></div>
+
+  <!-- 牌桌 -->
+  <div class="dz-table" id="table">
+    <div class="dz-bottom" id="bottom-cards">
+      <span class="lbl">底牌</span>
+      <i class="dz-back"></i><i class="dz-back"></i><i class="dz-back"></i>
+    </div>
+
+    <div class="dz-seat left" id="seat-left">
+      <div class="dz-avatar" id="av-left">?</div>
+      <div class="dz-name" id="nm-left"><span class="txt">等待玩家</span></div>
+      <div class="dz-backs" id="backs-left"></div>
+      <div class="dz-count" id="ct-left">—</div>
+    </div>
+
+    <div class="dz-seat right" id="seat-right">
+      <div class="dz-avatar" id="av-right">?</div>
+      <div class="dz-name" id="nm-right"><span class="txt">等待玩家</span></div>
+      <div class="dz-backs" id="backs-right"></div>
+      <div class="dz-count" id="ct-right">—</div>
+    </div>
+
+    <div class="dz-center">
+      <div class="who" id="center-who">还没人出牌</div>
+      <div class="dz-play" id="play-cards"><div class="empty">桌面中央</div></div>
+      <!-- 轮到谁：自己的回合高亮闪烁，别人的回合显示"等待 XXX" -->
+      <div class="dz-turn" id="turn-hint">等待开局</div>
+    </div>
+
+    <div class="dz-bubble left" id="bubble-left" style="display:none"></div>
+    <div class="dz-bubble right" id="bubble-right" style="display:none"></div>
+    <div class="dz-bubble me" id="bubble-me" style="display:none"></div>
+
+    <div class="dz-me">
+      <div class="dz-tools">
+        <span>排序</span>
+        <button id="btn-sort" class="ghost">小 → 大</button>
+        <span id="me-name" style="color:var(--accent)"></span>
+      </div>
+      <div class="dz-hand" id="hand"></div>
+      <div class="dz-actions" id="actions"></div>
+    </div>
+  </div>
+
+  <!-- 逐局战绩：默认收起 -->
+  <div class="dz-history" id="history">
+    <header id="history-toggle">
+      <span>逐局战绩</span>
+      <b id="history-count">0 局</b>
+      <span class="grow"></span>
+      <span id="history-arrow">点击查看</span>
+    </header>
+    <div class="body">
+      <table>
+        <thead>
+          <tr>
+            <th>局</th><th>地主</th><th>结果</th><th class="num">倍数</th>
+            <th class="num" id="h-me">我</th><th class="num" id="h-l">左家</th><th class="num" id="h-r">右家</th>
+          </tr>
+        </thead>
+        <tbody id="history-body"></tbody>
+      </table>
+    </div>
+  </div>
+
+  <!-- 弹幕：可收起 / 展开，展开能看到每条是谁发的 -->
+  <div class="chat" id="chat" style="margin-top:12px">
+    <header id="chat-toggle">
+      <span>弹幕</span>
+      <span class="count" id="chat-count">0</span>
+      <span class="grow"></span>
+      <span id="chat-arrow">收起</span>
+    </header>
+    <div class="body" id="chat-body">
+      <div class="empty">还没有人说话</div>
+    </div>
+    <form id="chat-form">
+      <input id="chat-input" maxlength="60" placeholder="说点什么…（60 字以内）" />
+      <button class="primary" type="submit">发送</button>
+    </form>
+  </div>
+
+  <p class="footer-note">虚拟娱乐积分，不涉及任何赌博、充值或现金结算。</p>
+</div>
+
+<!-- 昵称弹窗：进桌前必须起名 -->
+<div class="mask" id="namegate" style="display:none">
+  <div class="modal" style="max-width:420px;background:#16121f;border:1px solid rgba(255,255,255,.16);border-radius:14px;padding:18px">
+    <h2 style="margin:0 0 4px;font-size:15px;color:var(--gold)">先给自己起个名字</h2>
+    <p style="margin:0 0 12px;font-size:11.5px;color:var(--muted);line-height:1.7">结算时要靠名字认人，最多 12 个字。</p>
+    <input id="name-input" maxlength="12" placeholder="例如：小王" style="width:100%;padding:9px 10px;border-radius:7px;border:1px solid rgba(255,255,255,.2);background:#0f0c16;color:var(--text);font-family:inherit" />
+    <p id="name-hint" style="margin:8px 0 0;font-size:11.5px;color:var(--err);min-height:16px"></p>
+    <div style="display:flex;justify-content:flex-end;margin-top:12px">
+      <button class="primary" id="confirm-name">进入牌桌</button>
+    </div>
+  </div>
+</div>
+
+<!-- 结算弹窗 -->
+<div class="mask" id="settle" style="display:none">
+  <div class="modal" id="settle-body" style="max-width:460px;background:#16121f;border:1px solid rgba(255,255,255,.16);border-radius:14px;padding:18px"></div>
+</div>
+
+<script src="js/config.js?v=5"></script>
+<script src="js/net.js?v=5"></script>
+<script src="js/room.js?v=5"></script>
+</body>
+</html>
